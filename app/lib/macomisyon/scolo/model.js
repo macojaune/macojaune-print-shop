@@ -1,7 +1,4 @@
-// « Trop de scolos », acte I. A weapon is validated by a real kill with it, and that
-// kill releases its mini-game. Weapons can be validated in any order.
-// Until the Scolo API feeds this store, progress is local to the device and only
-// the development panel changes it.
+// Shared weapon progression for live encounters and local DEV simulations.
 export const weapons = Object.freeze([
   Object.freeze({ id: 'sandale', label: 'Sandale', with: 'à la Sandale', room: 'Le salon' }),
   Object.freeze({ id: 'coutelas', label: 'Coutelas', with: 'au Coutelas', room: 'La cuisine' }),

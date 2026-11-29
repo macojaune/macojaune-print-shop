@@ -164,10 +164,10 @@ function furnish(scene, shared) {
   scolo(-1.71, .25, .35)
   finish('sandale-todo', 'sandale')
   // Utilisée: the flip-flop hangs on the gable wall like a trophy, squash marks below.
-  box([.04, 1.18, .74], [-5.04, 1.72, -1.05], dark)
-  oval([.10, .99, .56], [-4.99, 1.72, -1.05], coral)
-  for (const side of [-1, 1]) box([.10, .48, .095], [-4.93, 1.80, -1.05 + side * .10], cream, [side * .42, 0, 0])
-  box([.05, .05, .05], [-5.0, 2.36, -1.05], yellow)
+  box([.04, 1.62, 1.04], [-5.04, 1.72, -1.05], dark)
+  oval([.13, 1.46, .84], [-4.99, 1.72, -1.05], coral)
+  for (const side of [-1, 1]) box([.13, .72, .14], [-4.93, 1.80, -1.05 + side * .16], cream, [side * .42, 0, 0])
+  box([.05, .05, .05], [-5.0, 2.59, -1.05], yellow)
   for (const [x, z, r] of [[-2.3, 1.1, .5], [-3.0, .6, -.3], [-1.9, .3, .9]]) oval([.42, .012, .2], [x, .072, z], 0x6b4a3c, [0, r, 0])
   finish('sandale-done', 'sandale')
 

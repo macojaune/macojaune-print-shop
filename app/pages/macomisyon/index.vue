@@ -5,7 +5,7 @@ import { createScoloStore, weapons as scoloWeapons } from '../../lib/macomisyon/
 import { places } from '../../lib/macomisyon/places.js'
 import type { Place } from '../../lib/macomisyon/places.js'
 import { BANK_GOALS, BANK_STORAGE_KEY, createBankStore } from '../../lib/macomisyon/bank/model.js'
-import { registerDevSections } from '../../lib/macomisyon/dev-tools.js'
+import { devToolsFlag, registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
 useSeoMeta({
@@ -21,9 +21,43 @@ const router = useRouter()
 const map = ref<MapHandle | null>(null)
 const bankState = ref(createBankStore({ storage: null }).getState())
 let scoloStore: ReturnType<typeof createScoloStore>
-const scoloState = ref(createScoloStore({ storage: null }).getState())
+const emptyHouse = () => createScoloStore({ storage: null }).getState()
+const liveHouse = ref(emptyHouse())
+const simulatedHouse = ref<ReturnType<typeof emptyHouse> | null>(null)
+const scoloState = computed(() => simulatedHouse.value ?? liveHouse.value)
+const feedStatus = ref<'loading' | 'ready' | 'error'>('loading')
+const overrideKey = 'macomisyon-scolo-simulation'
+let refreshTimer: ReturnType<typeof setTimeout>
+async function refreshEncounters() {
+  try {
+    const { encounters } = await $fetch<{ encounters: { weapon: string, occurredAt: string }[] }>('/api/macomisyon/encounters')
+    const store = createScoloStore({ storage: null })
+    for (const encounter of encounters) if (Number.isFinite(Date.parse(encounter.occurredAt))) store.validate(encounter.weapon)
+    liveHouse.value = store.getState()
+    feedStatus.value = 'ready'
+  } catch {
+    feedStatus.value = 'error'
+  } finally {
+    if (alive) refreshTimer = setTimeout(refreshEncounters, 30000)
+  }
+}
+function startSimulation() {
+  scoloStore.reset()
+  for (const id of scoloState.value.completed) scoloStore.validate(id)
+  try { localStorage.setItem(overrideKey, '1') } catch { /* Memory-only simulation. */ }
+}
 function validateScoloWeapon(id: string) {
-  if (scoloStore) scoloState.value = scoloStore.validate(id)
+  if (!simulatedHouse.value) startSimulation()
+  simulatedHouse.value = scoloStore.validate(id)
+}
+function resetSimulation() {
+  startSimulation()
+  simulatedHouse.value = scoloStore.reset()
+}
+function resumeEncounters() {
+  simulatedHouse.value = null
+  scoloStore.reset()
+  try { localStorage.removeItem(overrideKey) } catch { /* Memory-only simulation. */ }
 }
 const bankLoaded = ref(false)
 const bankUnlocked = computed(() => bankState.value.completed.includes('curiosity'))
@@ -83,7 +117,10 @@ function placeStatus(place: Place) {
 onMounted(() => {
   depotRepaired.value = createStore().getState().repaired
   scoloStore = createScoloStore()
-  scoloState.value = scoloStore.getState()
+  if (import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)) {
+    try { if (localStorage.getItem(overrideKey) === '1') simulatedHouse.value = scoloStore.getState() } catch { /* Storage may be disabled. */ }
+  }
+  void refreshEncounters()
   bankStore = createBankStore()
   bankState.value = bankStore.getState()
   bankLoaded.value = true
@@ -96,6 +133,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
+  clearTimeout(refreshTimer)
   placeObserver?.disconnect()
   unsubscribeBank?.()
   unregisterDev?.()
@@ -212,18 +250,19 @@ function presetDepot(id: string) {
 }
 function resetEverything() {
   try { for (const key of [guideKey, DEPOT_STORAGE_KEY, BANK_STORAGE_KEY]) localStorage.removeItem(key) } catch { /* Reload anyway. */ }
-  scoloStore?.reset()
+  resumeEncounters()
   window.location.assign('/macomisyon')
 }
 function devWorldSections() {
   const scolo = {
     id: 'scolo', title: 'La maison aux cartons', context: inScolo.value ? 'interior' as const : 'map' as const, focus: selected.value === 'scolo',
     status: `${scoloState.value.completed.length}/${scoloWeapons.length} armes`,
-    note: 'Une arme est validée par une vraie élimination de scolo. En attendant l’API Scolo, ces actions la simulent.',
+    note: simulatedHouse.value ? 'Simulation locale active.' : 'La maison suit les rencontres de Scolo.',
     actions: [
       ...scoloWeapons.map(weapon => ({ id: weapon.id, label: 'Élimination ' + weapon.with, disabled: scoloState.value.completed.includes(weapon.id), run: () => validateScoloWeapon(weapon.id) })),
       { id: 'ready', label: 'Ça suffit (final acte I)', disabled: scoloState.value.ready, run: () => scoloWeapons.forEach(weapon => validateScoloWeapon(weapon.id)) },
-      { id: 'reset', label: 'Réinitialiser la maison', tone: 'reset' as const, run: () => { if (scoloStore) scoloState.value = scoloStore.reset() } },
+      { id: 'reset', label: 'Réinitialiser la maison', tone: 'reset' as const, run: resetSimulation },
+      { id: 'live', label: 'Reprendre les rencontres Scolo', disabled: !simulatedHouse.value, run: resumeEncounters },
     ],
   }
   const global = {
@@ -320,7 +359,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
       <div ref="gameStage" class="game-stage">
         <div v-show="!inInterior" class="world-layer" :class="{ 'has-place': currentPlace && !panel }">
           <ClientOnly>
-            <MacomisyonJarryMap ref="map" :active="!inInterior" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
+            <MacomisyonJarryMap ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
           <div v-if="!loaded && !mapError" class="world-loading" aria-live="polite"><strong>On ouvre la carte.</strong><span>Les lumières s’allument.</span></div>
           <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Tu peux quand même découvrir les lieux et accéder aux Komisyon disponibles depuis la liste.</span><button type="button" class="game-button" @click="togglePanel('places', $event)">Voir les lieux</button></div>
@@ -392,7 +431,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
           </section>
         </div>
 
-        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" />
+        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" :feed-status="simulatedHouse ? 'ready' : feedStatus" />
         <ClientOnly v-if="inBank">
           <LazyMacomisyonMemeBank :state="bankState" @action="bankAction" />
           <template #fallback><div class="world-loading"><strong>On pousse la porte.</strong><span>Le sérieux est sous surveillance.</span></div></template>

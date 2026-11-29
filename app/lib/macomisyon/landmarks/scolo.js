@@ -70,11 +70,25 @@ export function createScoloLandmark() {
   }
 
   const geometry = mergeGeometries(parts)
-  cube.dispose()
+
   for (const part of parts) part.dispose()
   const house = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }))
   house.name = 'scolo-cutaway'
   house.castShadow = house.receiveShadow = true
   group.add(house)
+  parts.length = 0
+  // The loaded truck parks along the open edge of the veranda.
+  box(.29, .037, .11, .12, .136, .32, shutter)
+  box(.085, .094, .11, .225, .19, .32, timber)
+  box(.059, .036, .114, .225, .209, .32, cream)
+  for (const x of [.025, .216]) for (const z of [.264, .376]) box(.048, .048, .019, x, .105, z, 0x323735)
+  carton(.035, .155, .32, .086, 0xc38f58)
+  carton(.125, .155, .32, .073, 0xd99956)
+  const truck = new THREE.Mesh(mergeGeometries(parts), house.material)
+  truck.name = 'scolo-moving-truck'
+  truck.visible = false
+  group.add(truck)
+  cube.dispose()
+  for (const part of parts) part.dispose()
   return { group, footprint: { width: .9, depth: .8 }, markerHeight: .9 }
 }

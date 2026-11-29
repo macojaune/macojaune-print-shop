@@ -130,6 +130,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   const boulevardCurve = terrain.trafficCurve
   const landmarks = createJarryLandmarks(LANDMARK_SITES)
   scene.add(landmarks.group)
+  const movingTruck = landmarks.group.getObjectByName('scolo-moving-truck')
   const roadworks = createJarryRoadworks()
   scene.add(roadworks.group)
 
@@ -551,6 +552,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     getDebug() {return {cameraFlying:!!tween,selectedProject,terrain:terrain.counts,landmarks:landmarks.counts,roadworks:roadworks.counts,bounds:WORLD_BOUNDS,bank:bank.getDebug(),active,requestedActive,contextIsLost,paused,reducedMotion,repaired,disposed,renderCount,view:{target:controls.target.toArray(),zoom:camera.zoom},frameScheduled:!!frameId,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
     setView(view) {if(view?.target?.length===3) return moveTo(new THREE.Vector3(...view.target),THREE.MathUtils.clamp(view.zoom||1,controls.minZoom,controls.maxZoom));return Promise.resolve()},
     setPaused(value) {paused=value;lastTime=0;if(value) bank.settle();requestRender()},
+    setScoloReady(ready) { movingTruck.visible = ready; requestRender() },
     setBankState(state) {bank.setState(state,{animate:active&&!paused&&!reducedMotion});requestRender()},
     setActive,
     setRepaired(value) {

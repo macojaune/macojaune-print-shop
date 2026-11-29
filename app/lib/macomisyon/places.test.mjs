@@ -96,7 +96,7 @@ function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
     const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename })
     assert.deepEqual(errors, [])
     const script = compileScript(descriptor, { id: filename, inlineTemplate: true, templateOptions: { compilerOptions: { hoistStatic: false } } })
-    const { outputText, diagnostics } = ts.transpileModule(script.content, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.CommonJS } })
+    const { outputText, diagnostics } = ts.transpileModule(script.content.replaceAll('import.meta.dev', 'false'), { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.CommonJS } })
     assert.deepEqual(diagnostics, [])
     const module = { exports: {} }
     const scope = { ...globals, ...extraGlobals }
@@ -149,7 +149,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage) {
       createJarryWorld(_surface, next) {
         callbacks = next
         return {
-          setPaused() {}, setActive() {}, setRepaired() {}, setBankState() {}, setBottomInset() {}, dispose() {},
+          setPaused() {}, setActive() {}, setRepaired() {}, setScoloReady() {}, setBankState() {}, setBottomInset() {}, dispose() {},
           setSelected(id) { selected = id },
           async focusProject(id) { cameraCalls.push(['focusProject', id]) },
           resetView() { cameraCalls.push(['resetView']); view = { target: [0, 0, 0], zoom: 1 } },
@@ -170,6 +170,8 @@ async function mountPage(t, beforeWorldStarts, savedStorage) {
     '../../lib/macomisyon/dev-tools.js': devToolsModule,
   }, {
     useRoute: () => route,
+    useRuntimeConfig: () => ({ public: { macomisyonDevTools: true } }),
+    $fetch: async () => ({ encounters: [] }),
     useRouter: () => ({ push: navigate, replace: navigate }),
   })
   const app = h.renderer.createApp(page)
@@ -526,7 +528,7 @@ test('the car marker only appears while selected, including selection before wor
     '../../lib/macomisyon/jarry-world.js': {
       createJarryWorld(_surface, next) {
         callbacks = next
-        return { setPaused() {}, setActive() {}, setRepaired() {}, setBankState() {}, setSelected(id) { worldSelected = id }, dispose() {} }
+        return { setPaused() {}, setActive() {}, setRepaired() {}, setScoloReady() {}, setBankState() {}, setSelected(id) { worldSelected = id }, dispose() {} }
       },
     },
   })
