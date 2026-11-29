@@ -34,6 +34,7 @@ export default defineNuxtConfig({
     },
   },
   runtimeConfig: {
+    scoloOrigin: '',
     stripe: {
       key: stripeSecretKey,
       webhookSecret: stripeWebhookSecret,

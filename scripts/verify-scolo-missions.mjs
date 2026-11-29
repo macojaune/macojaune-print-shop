@@ -28,6 +28,12 @@ try {
     const house = page.locator('.scolo-house')
     if (webgl) await house.locator('[data-station="sandale"]').waitFor()
     else await house.getByText('La vue 3D est indisponible.', { exact: false }).first().waitFor()
+    const feed = await page.request.get(new URL('/api/macomisyon/encounters', site).href)
+    assert.equal(feed.status(), 200)
+    const { encounters } = await feed.json()
+    const count = new Set(encounters.map(encounter => encounter.weapon)).size
+    await page.waitForFunction(n => document.querySelector('.scolo-house')?.dataset.completed === String(n), count)
+    await devAction(page, 'scolo:reset')
     assert.equal(await house.getAttribute('data-completed'), '0')
 
     await expectNoSimulationInProduct(page)
@@ -66,6 +72,8 @@ try {
     assert.deepEqual(errors, [])
     await devAction(page, 'scolo:reset')
     assert.equal(await house.getAttribute('data-completed'), '0')
+    await devAction(page, 'scolo:live')
+    assert.equal(await house.getAttribute('data-completed'), String(count))
     await context.close()
     console.log('PASS mobile, ' + (webgl ? 'scène 3D' : 'repli sans WebGL') + ' : accueil, trois armes dans le désordre, final « Ça suffit » via le panneau Dev, retour, rechargement et remise à zéro')
   }

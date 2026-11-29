@@ -49,6 +49,7 @@ const props = defineProps({
   paused: { type: Boolean, default: false },
   active: { type: Boolean, default: true },
   repaired: { type: Boolean, default: false },
+  scoloReady: Boolean,
   bankState: { type: Object, default: null },
   selected: { type: String, default: null },
 })
@@ -81,6 +82,7 @@ onMounted(async () => {
     world.setPaused(props.paused)
     world.setActive(props.active)
     world.setRepaired(props.repaired)
+    world.setScoloReady(props.scoloReady)
     world.setBankState(props.bankState)
     world.setSelected(props.selected)
     emit('ready')
@@ -95,6 +97,7 @@ watch(() => props.paused, value => world?.setPaused(value))
 watch(() => props.active, value => world?.setActive(value))
 watch(() => props.repaired, value => world?.setRepaired(value))
 watch(() => props.selected, value => world?.setSelected(value))
+watch(() => props.scoloReady, value => world?.setScoloReady(value))
 watch(() => props.bankState, value => world?.setBankState(value))
 
 onBeforeUnmount(() => {

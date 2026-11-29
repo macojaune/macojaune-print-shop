@@ -3,7 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import GameIcon from './GameIcon.vue'
 import { weapons } from '../../lib/macomisyon/scolo/model.js'
 
-const props = defineProps({ state: { type: Object, required: true }, paused: Boolean })
+const props = defineProps({ state: { type: Object, required: true }, feedStatus: { type: String, default: 'ready' }, paused: Boolean })
 const scene = ref(null)
 const panel = ref(null)
 const current = ref(null)
@@ -71,7 +71,7 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
 
     <footer class="depot-dock">
       <div class="depot-status" aria-live="polite">
-        <div><h2>{{ state.ready ? 'Ça suffit !' : 'Trop de scolos' }}</h2><p>{{ situation }}</p></div>
+        <div><h2>{{ state.ready ? 'Ça suffit !' : 'Trop de scolos' }}</h2><p>{{ feedStatus === 'loading' ? 'Lecture des rencontres Scolo…' : feedStatus === 'error' ? 'Rencontres Scolo indisponibles. Nouvelle tentative automatique.' : situation }}</p></div>
         <span class="depot-repair-count" :aria-label="state.completed.length + ' Komisyon accomplies sur 3'"><b>{{ state.completed.length }}</b><span>/ 3</span></span>
       </div>
       <div class="depot-dock-actions">
