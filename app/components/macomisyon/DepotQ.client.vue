@@ -238,3 +238,28 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped src="~/assets/css/macomisyon-interior.css" />
+
+<style scoped>
+@media (max-width: 699px) and (orientation: portrait) {
+  .depot-labels :deep(.world-label[data-node]) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .depot-labels :deep(.label-code) {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--depot-sand);
+  }
+
+  .depot-labels :deep(.label-name) {
+    display: none;
+  }
+}
+</style>
