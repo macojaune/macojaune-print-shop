@@ -9,4 +9,4 @@ Pour la décision visuelle de [MAR-378](https://linear.app/marvinl/issue/MAR-378
 
 Marvin a déjà confirmé la ressemblance du quartier après le travail géographique d’octobre. [Compte rendu de Jarry](../../../macomisyon-jarry-validation.md)
 
-**Verdict demandé à Marvin.** Depuis la carte sans pion, le hangar donne-t-il assez envie d’entrer ? Sur téléphone, le premier cadrage du dépôt permet-il de voir le chariot et de trouver le carnet ? Confirmer la direction ou indiquer l’écran et la correction souhaitée. Chaque correction retenue aura son propre ticket.
+**Verdict de Marvin.** « Revoir les étiquettes du dépôt ». Sur téléphone, les libellés recouvrent une partie du chariot. La correction et sa recette sont suivies dans [MAR-468](https://linear.app/marvinl/issue/MAR-468). Les quatre captures ci-dessus montrent le rendu présenté avant correction.
