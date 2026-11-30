@@ -71,7 +71,7 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
 
     <footer class="depot-dock">
       <div class="depot-status" aria-live="polite">
-        <div><h2>{{ state.ready ? 'Ça suffit !' : 'Trop de scolos' }}</h2><p>{{ feedStatus === 'loading' ? 'Lecture des rencontres Scolo…' : feedStatus === 'error' ? 'Rencontres Scolo indisponibles. Nouvelle tentative automatique.' : situation }}</p></div>
+        <div><h2>{{ state.ready ? 'Ça suffit !' : 'Trop de scolos' }}</h2><p>{{ feedStatus === 'loading' ? 'Lecture des rencontres Scolo…' : feedStatus === 'error' ? 'Rencontres Scolo indisponibles. Recharge la carte pour réessayer.' : situation }}</p></div>
         <span class="depot-repair-count" :aria-label="state.completed.length + ' Komisyon accomplies sur 3'"><b>{{ state.completed.length }}</b><span>/ 3</span></span>
       </div>
       <div class="depot-dock-actions">
