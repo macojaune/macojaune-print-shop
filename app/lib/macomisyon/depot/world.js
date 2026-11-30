@@ -18,7 +18,7 @@ LABEL_OFFSETS.sort((a,b)=>slotCost(a)-slotCost(b));
 const motionQuery=()=>window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /** One orthographic miniature. Business rules and persistent progress live in model.js. */
-export function createWorld({canvas,container,labels,onSelect}) {
+export function createWorld({canvas,container,labels,onSelect,includeBonus=true}) {
   const scene=new THREE.Scene();
   const root=new THREE.Group();scene.add(root);
   const camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,100);
@@ -165,7 +165,9 @@ export function createWorld({canvas,container,labels,onSelect}) {
     createAmbientAssets();
     activeHalo=mesh(new THREE.RingGeometry(.77,.86,48),material(colors.yellow,{emissive:colors.yellow,emissiveIntensity:.3,side:THREE.DoubleSide}),root);
     activeHalo.rotation.x=-Math.PI/2;activeHalo.position.set(.05,.086,.06);activeHalo.visible=false;
-    for(const definition of STATIONS)createStation(definition);
+    for(const definition of STATIONS){
+      if(includeBonus || definition.id!=='bonus')createStation(definition);
+    }
     bonusLoad=group(root,[3.47,.08,3.44]);
     const bonusBox=parcel(bonusLoad,{position:[0,0,0],size:[.66,.43,.61],tone:0});
     box(bonusBox,[.075,.015,.63],[0,.444,0],colors.teal,.002);

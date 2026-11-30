@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, statusFor, STORAGE_KEY } from './model.js';
+import { createStore, deriveWorldState, missionsFor, statusFor, STORAGE_KEY } from './model.js';
 
 test('new sites do not also increment the separate review counter', () => {
   const store = createStore({ storage: null });
@@ -58,4 +58,23 @@ test('saved progress and event deduplication survive a reload; unsubscribed cons
   assert.equal(restored.getState().repaired, true);
   assert.equal(restored.getState().counts.boutiques, 6);
   assert.equal(restored.contribute('boutiques', 'extra-shop').reason, 'duplicate');
+});
+
+
+test('live depot shows the three campaign quotas and respects server milestones', () => {
+  const state = {
+    active: true, counts: { inscrits: 7, boutiques: 0, retours: 2 },
+    goals: { inscrits: 4, boutiques: 9, retours: 8 },
+    requires: { inscrits: 'boutiques', boutiques: 'retours', retours: null },
+    completed: ['retours'], repaired: false, revealed: false,
+  };
+  assert.deepEqual(missionsFor(state).map(mission => [mission.id, mission.goal]), [
+    ['inscrits', 4], ['boutiques', 9], ['retours', 8],
+  ]);
+  const world = deriveWorldState(state);
+  assert.equal(world.statuses.inscrits, 'blocked');
+  assert.equal(world.statuses.boutiques, 'open');
+  assert.equal(world.statuses.retours, 'completed');
+  assert.equal(world.repaired, false);
+  assert.equal(missionsFor(createStore({ storage: null }).getState()).length, 4);
 });
