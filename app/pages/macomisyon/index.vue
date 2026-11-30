@@ -83,7 +83,42 @@ const sourcesOpen = ref(false)
 let guideFromHelp = false
 const loaded = ref(false)
 const mapError = ref(false)
-const depotRepaired = ref(false)
+type DepotMission = 'inscrits' | 'boutiques' | 'retours'
+type DepotFeed = { active: false } | {
+  active: true
+  counts: Record<DepotMission, number>
+  goals: Record<DepotMission, number>
+  requires: Record<DepotMission, DepotMission | null>
+  completed: DepotMission[]
+  repaired: boolean
+  revealed: boolean
+}
+const depotFeed = shallowRef<DepotFeed | null>(null)
+const depotError = ref(false)
+const demoRepaired = ref(false)
+const depotRepaired = computed(() => depotFeed.value?.active ? depotFeed.value.repaired : depotFeed.value?.active === false && demoRepaired.value)
+let depotPending = false
+let depotTimer: ReturnType<typeof setInterval>
+async function refreshDepot() {
+  if (depotPending || document.hidden) return
+  depotPending = true
+  try {
+    const next = await $fetch<DepotFeed>('/api/macomisyon/depot-q', { timeout: 10000, retry: 0 })
+    if (!alive) return
+    if (typeof next?.active !== 'boolean') throw new Error('Invalid depot state')
+    if (!next.active && depotFeed.value?.active !== false) demoRepaired.value = createStore().getState().repaired
+    depotFeed.value = next
+    depotError.value = false
+  } catch {
+    if (alive) {
+      depotError.value = true
+      // A failed read cannot confirm that local simulation is still appropriate.
+      if (!depotFeed.value?.active) depotFeed.value = null
+    }
+  } finally {
+    depotPending = false
+  }
+}
 const entering = ref(false)
 const liveMessage = ref('')
 const enterButton = ref<HTMLButtonElement | null>(null)
@@ -121,7 +156,9 @@ function placeStatus(place: Place) {
 }
 
 onMounted(() => {
-  depotRepaired.value = createStore().getState().repaired
+  void refreshDepot()
+  depotTimer = setInterval(refreshDepot, 30000)
+  document.addEventListener('visibilitychange', refreshDepot)
   scoloStore = createScoloStore()
   if (import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)) {
     try { if (localStorage.getItem(overrideKey) === '1') simulatedHouse.value = scoloStore.getState() } catch { /* Storage may be disabled. */ }
@@ -140,6 +177,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
+  clearInterval(depotTimer)
+  document.removeEventListener('visibilitychange', refreshDepot)
   document.removeEventListener('visibilitychange', refreshEncounters)
   placeObserver?.disconnect()
   unsubscribeBank?.()
@@ -253,7 +292,7 @@ let unregisterDev: (() => void) | undefined
 const devContext = computed(() => inDepot.value ? 'Intérieur · Le Dépôt Q' : inBank.value ? 'Intérieur · La banque' : inScolo.value ? 'Intérieur · La maison aux cartons'
   : currentPlace.value ? 'Carte · ' + currentPlace.value.name : 'Carte')
 function presetDepot(id: string) {
-  depotRepaired.value = createStore().preset(id).state.repaired
+  if (depotFeed.value?.active === false) demoRepaired.value = createStore().preset(id).state.repaired
 }
 function resetEverything() {
   try { for (const key of [guideKey, DEPOT_STORAGE_KEY, BANK_STORAGE_KEY]) localStorage.removeItem(key) } catch { /* Reload anyway. */ }
@@ -289,14 +328,14 @@ function devWorldSections() {
         { id: 'reset', label: 'Réinitialiser la banque', tone: 'reset' as const, disabled: !bankLoaded.value, run: () => bankAction('scenario', 'new') },
       ],
     },
-    {
+    ...(depotFeed.value?.active === false ? [{
       id: 'quilivreou', title: 'Le hangar', context: 'map' as const, focus: selected.value === 'quilivreou',
       status: depotRepaired.value ? 'réparé' : 'à l’arrêt',
       actions: [
         { id: 'repaired', label: 'Dépôt réparé (final)', disabled: depotRepaired.value, run: () => presetDepot('repaired') },
         { id: 'reset', label: 'Réinitialiser le dépôt', tone: 'reset' as const, run: () => presetDepot('start') },
       ],
-    },
+    }] : []),
     scolo, global,
   ]
 }
@@ -444,7 +483,11 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
           <template #fallback><div class="world-loading"><strong>On pousse la porte.</strong><span>Le sérieux est sous surveillance.</span></div></template>
         </ClientOnly>
         <ClientOnly v-if="inDepot">
-          <LazyMacomisyonDepotQ @state-change="depotRepaired = $event.repaired" />
+          <LazyMacomisyonDepotQ v-if="depotFeed" :key="depotFeed.active ? 'live' : 'demo'" :stale="depotError" :shared-state="depotFeed.active ? depotFeed : null" @state-change="demoRepaired = $event.repaired" />
+          <div v-else class="world-loading" role="status">
+            <strong>{{ depotError ? 'La progression du dépôt est indisponible.' : 'Ouverture du dépôt…' }}</strong>
+            <button v-if="depotError" type="button" class="game-button" @click="refreshDepot">Réessayer</button>
+          </div>
           <template #fallback><div class="world-loading"><strong>La porte s’ouvre.</strong><span>La cargaison arrive.</span></div></template>
         </ClientOnly>
       </div>

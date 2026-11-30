@@ -1,10 +1,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { createStore, initialState, missions, statusFor, completedMainCount, deriveWorldState } from '~/lib/macomisyon/depot/model.js'
+import { createStore, initialState, missionsFor, statusFor, completedMainCount, deriveWorldState } from '~/lib/macomisyon/depot/model.js'
 import { createWorld } from '~/lib/macomisyon/depot/world.js'
 import { registerDevSections } from '~/lib/macomisyon/dev-tools.js'
 
-const props = defineProps({ paused: { type: Boolean, default: false } })
+const props = defineProps({
+  paused: { type: Boolean, default: false },
+  sharedState: { type: Object, default: null },
+  stale: Boolean,
+})
 const emit = defineEmits(['state-change', 'ready', 'error'])
 const viewport = ref(null)
 const canvas = ref(null)
@@ -13,13 +17,21 @@ const panelHeading = ref(null)
 const inventoryButton = ref(null)
 const panel = ref(null)
 const selected = ref(null)
-const state = ref(initialState())
+const state = ref(props.sharedState ?? initialState())
+const missions = computed(() => missionsFor(state.value))
 const error = ref(false)
 const loading = ref(true)
 const announcement = ref('')
 const completedCount = computed(() => completedMainCount(state.value))
-const currentMission = computed(() => missions.find(mission => mission.id === selected.value))
+const currentMission = computed(() => missions.value.find(mission => mission.id === selected.value))
 const locked = computed(() => currentMission.value && statusFor(currentMission.value.id, state.value) === 'blocked')
+const missionDescription = computed(() => {
+  const mission = currentMission.value
+  if (!mission || !locked.value) return mission?.description
+  if (!state.value.active) return mission.hint
+  const prerequisite = missions.value.find(item => item.id === mission.requires)
+  return `Cette étape attend la mission « ${prerequisite.short} ».`
+})
 const currentCount = computed(() => currentMission.value ? state.value.counts[currentMission.value.id] : 0)
 const currentReached = computed(() => currentMission.value && currentCount.value >= currentMission.value.goal)
 const paths = {
@@ -91,7 +103,7 @@ async function choose(id) {
 }
 
 function contribute(id, amount = 1) {
-  const mission = missions.find(item => item.id === id)
+  const mission = missions.value.find(item => item.id === id)
   if (!mission || !store) return
   let result
   for (let index = 0; index < amount; index++) {
@@ -109,7 +121,7 @@ function applyScenario(id) {
 }
 
 // Simulations are development tools: they never appear in the dépôt itself.
-const unregisterDev = registerDevSections('depot-q', () => [
+const unregisterDev = registerDevSections('depot-q', () => props.sharedState ? [] : [
   {
     id: 'depot-scenarios', title: 'Dépôt Q · états', context: 'interior', status: `${completedCount.value}/3`,
     note: 'Chaque état remplace la progression locale du dépôt. Seuils provisoires : 10 inscriptions, 5 sites, 5 avis.',
@@ -117,7 +129,7 @@ const unregisterDev = registerDevSections('depot-q', () => [
   },
   {
     id: 'depot-missions', title: 'Dépôt Q · contributions', context: 'interior',
-    actions: missions.flatMap(mission => [
+    actions: missions.value.flatMap(mission => [
       { id: mission.id, label: `${mission.action} (${state.value.counts[mission.id]}/${mission.goal})`, run: () => contribute(mission.id) },
       { id: mission.id + '-5', label: '+5', run: () => contribute(mission.id, 5) },
     ]),
@@ -128,12 +140,13 @@ function contextLost() { error.value = true; emit('error', 'Le contexte 3D du D�
 function contextRestored() { error.value = false; emit('ready') }
 function onKeydown(event) { if (event.key === 'Escape' && panel.value) { event.stopPropagation(); closePanel() } }
 
+watch(() => props.sharedState, next => { if (next) notifyState(next) })
 watch(() => props.paused, value => world?.setMotionPaused(value))
 defineExpose({ getDebug: () => world?.getDebug(), getState: () => state.value })
 onMounted(() => {
-  store = createStore()
+  if (!props.sharedState) store = createStore()
   try {
-    world = createWorld({ canvas: canvas.value, container: viewport.value, labels: labels.value, onSelect: choose })
+    world = createWorld({ canvas: canvas.value, container: viewport.value, labels: labels.value, onSelect: choose, includeBonus: !props.sharedState })
     world.setMotionPaused(props.paused)
     canvas.value.addEventListener('webglcontextlost', contextLost)
     canvas.value.addEventListener('webglcontextrestored', contextRestored)
@@ -142,8 +155,8 @@ onMounted(() => {
     error.value = true
     emit('error', cause instanceof Error ? cause.message : 'La scène 3D du Dépôt Q ne peut pas être ouverte.')
   }
-  notifyState(store.getState(), { animate: true, arrival: true })
-  unsubscribe = store.subscribe(notifyState)
+  notifyState(props.sharedState ?? store.getState(), { animate: true, arrival: true })
+  unsubscribe = store?.subscribe(notifyState)
   loading.value = false
 })
 onBeforeUnmount(() => {
@@ -180,7 +193,8 @@ onBeforeUnmount(() => {
       <div class="depot-status">
         <div>
           <h2>{{ state.repaired ? 'Le dépôt reprend vie' : 'Dépôt Q à l’arrêt' }}</h2>
-          <p>{{ state.repaired ? 'Les colis partent. La suite reste à écrire.' : 'Trois Komisyon pour relancer les expéditions.' }}</p>
+          <p v-if="stale" role="status">Actualisation indisponible. Dernière progression connue affichée.</p>
+          <p v-else>{{ state.repaired ? 'Les colis partent. La suite reste à écrire.' : 'Trois Komisyon pour relancer les expéditions.' }}</p>
         </div>
         <span class="depot-repair-count" :aria-label="`${completedCount} Komisyon principales accomplies sur 3`"><b>{{ completedCount }}</b><span>/ 3</span></span>
       </div>
@@ -216,12 +230,12 @@ onBeforeUnmount(() => {
                 <span class="depot-inventory-count">{{ statusFor(mission.id, state) === 'blocked' ? '?' : `${state.counts[mission.id]}/${mission.goal}` }}</span>
               </button>
             </div>
-            <p class="depot-note">Les inscriptions et les sites avancent en parallèle.</p>
+            <p v-if="!state.active" class="depot-note">Les inscriptions et les sites avancent en parallèle.</p>
           </template>
 
           <template v-else-if="panel === 'mission' && currentMission">
             <div class="depot-mission-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths[locked ? 'lock' : currentMission.icon]" /></svg><h2 id="depot-panel-title" ref="panelHeading" tabindex="-1">{{ locked ? 'Étape verrouillée' : currentMission.title }}</h2></div>
-            <p>{{ locked ? currentMission.hint : currentMission.description }}</p>
+            <p>{{ missionDescription }}</p>
             <div class="depot-goal"><strong>{{ currentCount }}<span>/ {{ currentMission.goal }}</span></strong><span>{{ currentMission.unit }}<br>{{ locked ? 'enregistrés en avance' : currentReached ? 'objectif atteint' : 'objectif' }}</span></div>
             <div class="depot-gauge" role="progressbar" :aria-label="`Progression : ${currentMission.unit}`" :aria-valuenow="Math.min(currentCount, currentMission.goal)" :aria-valuemax="currentMission.goal" :aria-valuetext="`${currentCount} sur ${currentMission.goal}${locked ? ', étape verrouillée' : ''}`"><span :style="{ transform: `scaleX(${Math.min(currentCount / currentMission.goal, 1)})` }" /></div>
             <p v-if="locked && currentReached" class="depot-waiting">Le compteur est prêt. L’étape sera validée dès que sa condition sera remplie.</p>

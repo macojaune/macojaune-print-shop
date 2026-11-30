@@ -134,7 +134,7 @@ function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
   return { storageWrites, renderer, compile, root, walk, all, byClass, text, click, keydown, document, focused: () => document.activeElement }
 }
 
-async function mountPage(t, beforeWorldStarts, savedStorage) {
+async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => ({ active: false })) {
   const h = harness(savedStorage)
   const route = Vue.reactive({ query: {} })
   const navigations = []
@@ -171,7 +171,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage) {
   }, {
     useRoute: () => route,
     useRuntimeConfig: () => ({ public: { macomisyonDevTools: true } }),
-    $fetch: async () => ({ encounters: [] }),
+    $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot() : { encounters: [] },
     useRouter: () => ({ push: navigate, replace: navigate }),
   })
   const app = h.renderer.createApp(page)
@@ -383,6 +383,31 @@ test('places and help replace the detail, and Escape closes only the active exte
   assert.equal(h.selected(), 'quilivreou')
   assert.deepEqual(h.cameraCalls, calls)
   assert.deepEqual(h.navigations, navigations)
+})
+
+test('the shared depot drives the exterior signal and hides local simulation', async t => {
+  let unavailable = true
+  const readDepot = () => {
+    if (unavailable) throw Error('temporarily unavailable')
+    return {
+      active: true, counts: { inscrits: 1, boutiques: 2, retours: 3 },
+      goals: { inscrits: 1, boutiques: 2, retours: 3 }, requires: { inscrits: null, boutiques: null, retours: 'boutiques' },
+      completed: ['inscrits', 'boutiques', 'retours'], repaired: true, revealed: false,
+    }
+  }
+  const h = await mountPage(t, undefined, undefined, readDepot)
+  await h.click(h.marker('quilivreou'))
+  await h.click(h.byClass('enter-depot')[0])
+  assert.ok(h.text(h.root).includes('La progression du dépôt est indisponible.'))
+  assert.equal(h.all(node => node.props['data-interior'] === 'depot-q').length, 0)
+  unavailable = false
+  await h.click(h.all(node => node.tag === 'button' && h.text(node) === 'Réessayer')[0])
+  await new Promise(resolve => setImmediate(resolve))
+  await Vue.nextTick()
+  assert.equal(h.all(node => node.props['data-interior'] === 'depot-q').length, 1)
+  await h.click(h.byClass('world-back')[0])
+  assert.match(h.marker('quilivreou').props['aria-label'], /activité reprise/)
+  assert.ok(!devToolsModule.devSections().some(section => section.id === 'quilivreou'))
 })
 
 test('a first-time visitor can dismiss the guide, return to the map and replay it from About', async t => {

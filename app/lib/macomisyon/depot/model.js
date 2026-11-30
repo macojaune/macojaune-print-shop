@@ -58,7 +58,17 @@ export function statusFor(id, state) {
   const mission = byId.get(id);
   if (!mission) return 'blocked';
   if (state.completed.includes(id)) return 'completed';
-  return !mission.requires || state.completed.includes(mission.requires) ? 'open' : 'blocked';
+  const prerequisite = state.active ? state.requires[id] : mission.requires;
+  return !prerequisite || state.completed.includes(prerequisite) ? 'open' : 'blocked';
+}
+
+// Live quotas and prerequisites are campaign settings. Completion comes from the
+// server so that a later correction never undoes a previously crossed milestone.
+export function missionsFor(state) {
+  if (!state.active) return missions;
+  return mainMissions.map(mission => ({
+    ...mission, goal: state.goals[mission.id], requires: state.requires[mission.id],
+  }));
 }
 
 export const completedMainCount = state => mainMissions.filter(mission => state.completed.includes(mission.id)).length;

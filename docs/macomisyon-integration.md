@@ -1,6 +1,6 @@
 # Maco'misyon dans Nuxt
 
-L’intégration se trouve à `/macomisyon`. Elle rassemble la carte extérieure, le Dépôt Q de QuiLivreOù et la banque de Memebank. C’est une démo locale à compteurs fictifs, sans connexion aux comptes utilisateurs, aux événements des produits, à Zikak ou aux publications sociales.
+L’intégration se trouve à `/macomisyon`. Elle rassemble la carte extérieure, le Dépôt Q de QuiLivreOù et la banque de Memebank. La banque utilise ses compteurs de démonstration. Le Dépôt Q affiche la progression collective quand une campagne serveur est active. Les crédits personnels Zikak restent gérés séparément.
 
 ## Document de référence
 
@@ -63,12 +63,31 @@ Les objectifs, la dépendance entre les boutiques et les avis, ainsi que le bonu
 
 La page porte `noindex` et affiche son statut de démonstration. Cela ne constitue pas une protection d'accès : elle ne contient aucune donnée privée. Elle n'est pas encore ajoutée à la navigation publique du site.
 
+## Recevoir les événements du Dépôt Q
+
+Le point d’entrée `POST /api/macomisyon/events/quilivreou` vérifie le HMAC du corps brut avec la clé serveur dédiée `MACOMISYON_QUILIVREOU_SECRET`. QuiLivreOù utilise la même valeur dans `QLO_EVENTS_WEBHOOK_SECRET` et l’URL HTTPS du point d’entrée dans `QLO_EVENTS_WEBHOOK_URL`. Le format v1 et les fonctions de vérification proviennent du SDK QuiLivreOù. Une nouvelle source nécessite sa propre clé et un adaptateur explicite.
+
+Configurer `MACOMISYON_DB_URL` pour la base dédiée, avec `MACOMISYON_DB_AUTH_TOKEN` pour une base distante qui le demande. Avec SQLite, monter le répertoire sur un volume persistant. L’API initialise ses tables dans cette base. Le journal conserve la clé (source, id), le SHA-256 du corps, les dates et la décision de projection. Un doublon identique reçoit 200, une collision 409 et une signature invalide 401. La projection et la réception forment une seule transaction. La route de lecture `GET /api/macomisyon/depot-q` expose uniquement la progression collective.
+
+L’opérateur lance `node scripts/macomisyon-depot.mjs init`, puis `node scripts/macomisyon-depot.mjs activate activation.json` avec les variables de la base dédiée. L’identifiant d’opération protège les relances. Cet exemple fixe les quotas d’une campagne de recette DEV. Les seuils envisagés pour l’ouverture et leur ordre de présentation figurent dans la [proposition MAR-389](macomisyon/depot-q-activation.md).
+
+```json
+{
+  "id": "recette-qlo-dev-activation",
+  "actor": "recette-dev",
+  "reason": "Validation du Dépôt Q sur DEV",
+  "baseline": { "inscrits": 0, "boutiques": 0, "retours": 0 },
+  "goals": { "inscrits": 1, "boutiques": 1, "retours": 1 },
+  "requires": { "inscrits": null, "boutiques": null, "retours": "boutiques" }
+}
+```
+
+Renseigner la baseline avec les effectifs observés à l’ouverture. Les compteurs de nouvelles contributions démarrent à zéro. La date d’activation est fixée par la base. Les faits antérieurs restent consultables sans faire avancer les missions. `state` affiche l’état et `journal` les 100 dernières décisions. Les commandes `configure`, `correct` et `reveal` prennent un fichier JSON avec `id`, `actor` et `reason`. Ajouter `goals` et `requires` pour changer les règles, ou `mission` et `delta` pour une correction. Une révélation éditoriale exige un dépôt réparé.
+
 ## Prochaine livraison
 
-- Remplacer les scénarios par un état de monde lu depuis le serveur.
 - Définir les premiers quotas réels avec Marvin et le point de départ des compteurs.
 - Construire le tableau de commande pour changer missions, dépendances et contenus sans redéploiement.
-- Recevoir les événements de QuiLivreOù avec des identifiants stables et éviter les doubles incréments.
 - Préparer les notifications et contenus avant d'activer leurs déclencheurs.
 - Raccorder Zikak avec simulation et attribution volontaire des règles rétroactives.
 
