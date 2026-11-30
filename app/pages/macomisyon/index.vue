@@ -27,8 +27,14 @@ const simulatedHouse = ref<ReturnType<typeof emptyHouse> | null>(null)
 const scoloState = computed(() => simulatedHouse.value ?? liveHouse.value)
 const feedStatus = ref<'loading' | 'ready' | 'error'>('loading')
 const overrideKey = 'macomisyon-scolo-simulation'
-let refreshTimer: ReturnType<typeof setTimeout>
+const encounterFreshnessMs = 15 * 60 * 1000
+let lastEncounterRequest = -Infinity
+let fetchingEncounters = false
 async function refreshEncounters() {
+  const now = performance.now()
+  if (document.hidden || fetchingEncounters || now - lastEncounterRequest < encounterFreshnessMs) return
+  lastEncounterRequest = now
+  fetchingEncounters = true
   try {
     const { encounters } = await $fetch<{ encounters: { weapon: string, occurredAt: string }[] }>('/api/macomisyon/encounters')
     const store = createScoloStore({ storage: null })
@@ -38,7 +44,7 @@ async function refreshEncounters() {
   } catch {
     feedStatus.value = 'error'
   } finally {
-    if (alive) refreshTimer = setTimeout(refreshEncounters, 30000)
+    fetchingEncounters = false
   }
 }
 function startSimulation() {
@@ -120,6 +126,7 @@ onMounted(() => {
   if (import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)) {
     try { if (localStorage.getItem(overrideKey) === '1') simulatedHouse.value = scoloStore.getState() } catch { /* Storage may be disabled. */ }
   }
+  document.addEventListener('visibilitychange', refreshEncounters)
   void refreshEncounters()
   bankStore = createBankStore()
   bankState.value = bankStore.getState()
@@ -133,7 +140,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
-  clearTimeout(refreshTimer)
+  document.removeEventListener('visibilitychange', refreshEncounters)
   placeObserver?.disconnect()
   unsubscribeBank?.()
   unregisterDev?.()
