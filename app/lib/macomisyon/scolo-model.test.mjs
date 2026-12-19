@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createScoloStore, scoloStateFromEncounters, weapons } from './scolo/model.js'
+import { createScoloStore, encountersSince, scoloStateFromEncounters, weapons } from './scolo/model.js'
 import { scoloHouse } from './scolo/interior.js'
 
 function browserStorage() {
@@ -86,4 +86,18 @@ test('unavailable encounters do not mark the rooms as occupied or cleared', () =
     assert.equal(mission.description, undefined)
     assert.equal(mission.effect, undefined)
   }
+})
+
+test('a campaign start keeps only weapons used since that instant', () => {
+  const feed = [
+    { weapon: 'coutelas', occurredAt: '2026-12-13T09:08:00.000Z' },
+    { weapon: 'digrain', occurredAt: '2025-12-09T02:41:48.000Z' },
+    { weapon: 'sandale', occurredAt: '2026-11-03T17:43:00.000Z' },
+  ]
+  const start = '2026-10-28T00:00:00-04:00'
+  assert.deepEqual(encountersSince(feed, start).map(e => e.weapon), ['coutelas', 'sandale'])
+  assert.deepEqual(scoloStateFromEncounters(encountersSince(feed, start)), { completed: ['sandale', 'coutelas'], ready: false })
+  assert.equal(encountersSince(feed, '').length, 3, 'No start keeps the whole history')
+  assert.equal(encountersSince(feed, 'not a date').length, 3, 'An invalid start is ignored')
+  assert.equal(encountersSince(undefined, start), undefined, 'A missing feed stays missing')
 })

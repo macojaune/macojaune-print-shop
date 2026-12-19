@@ -50,6 +50,15 @@ export function createScoloStore({ storage = browserStorage() } = {}) {
   };
 }
 
+// Scolo reports the latest use of each weapon. With a campaign start, only
+// weapons used on or after that instant count; an invalid start is ignored.
+export function encountersSince(encounters, start) {
+  if (!Array.isArray(encounters)) return encounters;
+  const since = Date.parse(start);
+  if (!start || !Number.isFinite(since)) return encounters;
+  return encounters.filter(encounter => Date.parse(encounter?.occurredAt) >= since);
+}
+
 // A missing feed is different from a valid feed with no encounters yet.
 // Never merge real encounters with the browser's development simulation.
 export function scoloStateFromEncounters(encounters) {
