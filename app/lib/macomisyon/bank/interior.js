@@ -6,7 +6,7 @@ export const bankProject = {
   lead: 'La banque des mèmes.',
   description: 'Une institution beaucoup trop sérieuse pour ce qu’elle protège. Dans le coffre : des VHS, uniquement des VHS.',
   story: 'Le casse, c’est la diversion : on submerge les deux bureaux pendant que les archives deviennent accessibles. Les employés ont bien trop à classer pour regarder le coffre.',
-  note: state => `Le hall s’est ouvert après ${state.counts.curiosity} visites. Les deux bureaux progressent en parallèle. La bêta reste une décision distincte.`,
+  note: state => `Le rideau est levé. Le compteur affiche ${state.counts.curiosity} visites. Les deux bureaux progressent en parallèle. La bêta reste une décision distincte.`,
   betaRule: 'Formulaire reçu ≠ candidature retenue. Le coffre s’ouvre avec la bêta, après les premières invitations.',
   betaStatus: state => state.betaOpen ? 'Bêta ouverte.' : 'Bêta pas encore ouverte.',
 }

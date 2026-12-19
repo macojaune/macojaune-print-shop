@@ -1,6 +1,6 @@
 # Maco'misyon dans Nuxt
 
-L’intégration se trouve à `/macomisyon`. Elle rassemble la carte extérieure, le Dépôt Q de QuiLivreOù et la banque de Memebank. La banque utilise ses compteurs de démonstration. Le Dépôt Q affiche la progression collective quand une campagne serveur est active. Les crédits personnels Zikak restent gérés séparément.
+L’intégration se trouve à `/macomisyon`. Elle rassemble la carte extérieure, le Dépôt Q de QuiLivreOù et la banque de Memebank. La banque peut suivre les [visites de campagne via Umami](macomisyon/visites-umami.md). La synchronisation est désactivée par défaut. Le Dépôt Q affiche la progression collective quand une campagne serveur est active. Les crédits personnels Zikak restent gérés séparément.
 
 ## Document de référence
 
@@ -27,7 +27,7 @@ Pour comparer une étape sans changer la branche de travail : `git show <repère
 
 1. Arrivée dans un monde isométrique sans nom, dont le littoral et les grands axes suivent les références aériennes de Jarry.
 2. Déplacement et zoom avec le toucher, la souris ou le clavier. La liste des lieux donne le même accès sans sélectionner un objet 3D.
-3. Sélection d’un pictogramme et indice sur le lieu. Le hangar révèle QuiLivreOù ; la banque révèle Memebank après son palier de curiosité simulé.
+3. Sélection d’un pictogramme et indice sur le lieu. Le hangar révèle QuiLivreOù ; la banque révèle Memebank après son palier de curiosité.
 4. Exploration des Komisyon, de leurs indices et des scénarios de démonstration.
 5. Retour à la carte sans perdre le cadrage précédent.
 
@@ -37,7 +37,7 @@ L'intérieur est adressable par `/macomisyon?lieu=depot-q`. Le bouton Retour au 
 
 `/macomisyon/sans-carte` affiche les indices des huit lieux en HTML. Les liens ordinaires ouvrent les fiches et les Komisyon se déplient au clavier ou au toucher, même sans JavaScript. Les liens directs acceptent les mêmes valeurs de `?lieu=` que la carte. Le lien extérieur de la maison utilise l’alias `maison` pour garder le nom du projet caché. Un échec initial de la carte ouvre automatiquement le carnet. Une interruption laisse 2,5 secondes au navigateur pour restaurer le contexte.
 
-Chaque chargement lit la progression nécessaire sur le serveur. Le dépôt utilise les compteurs simulés seulement en cas de campagne explicitement inactive. Une erreur de lecture laisse les compteurs inconnus. Tant que le rideau est fermé, la banque affiche uniquement son indice et le compteur de curiosité, y compris en accès direct. Avec JavaScript, la sauvegarde locale de la banque déjà ouverte et celle du dépôt en démonstration sont reprises après hydratation. Le carnet ne propose aucune commande du panneau Dev.
+Chaque chargement lit la progression nécessaire sur le serveur. Le dépôt utilise les compteurs simulés seulement en cas de campagne explicitement inactive. Une erreur de lecture laisse les compteurs inconnus. Tant que le rideau est fermé, la banque affiche uniquement son indice et le compteur de curiosité, y compris en accès direct. Seule la démonstration hors campagne avec le panneau Dev actif reprend la sauvegarde locale de la banque. Le dépôt en démonstration reprend sa propre sauvegarde après hydratation. Le carnet ne propose aucune commande du panneau Dev.
 
 Pour vérifier le bundle compilé, lancer `DEMO_URL=http://127.0.0.1:3000/macomisyon node scripts/verify-macomisyon-journal.mjs`. Le script compare le carnet aux API, teste le clavier sans JavaScript, les pannes de chaque scène et le retour à la carte. Les captures sont écrites dans `.impeccable/review/journal` ou le dossier indiqué par `JOURNAL_REVIEW_DIR`.
 
@@ -61,7 +61,7 @@ Pour vérifier le bundle compilé, lancer `DEMO_URL=http://127.0.0.1:3000/macomi
 | `app/lib/macomisyon/bank/world.js` | Grand intérieur en coupe, employés, clients, files, courrier, dossiers et coffre VHS animé |
 | `app/lib/macomisyon/bank/progression.js` | Volume des piles et dépassements logarithmiques indépendants des quotas |
 
-Le rendu Three.js reçoit un état. Les règles de contribution restent dans le modèle, sans dépendre de la scène. Cette séparation permettra de remplacer la sauvegarde locale par un état issu du serveur.
+Le rendu Three.js reçoit un état. Les règles de contribution restent dans le modèle, sans dépendre de la scène. La campagne de la banque utilise cet état pour les visites. Les étapes intérieures restent simulées.
 
 ## Ce qui est illustratif
 

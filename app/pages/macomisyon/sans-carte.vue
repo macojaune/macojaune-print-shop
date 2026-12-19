@@ -1,32 +1,35 @@
 <script setup>
 import GameIcon from '../../components/macomisyon/GameIcon.vue'
 import { describePlaces, journalPath, journalPlace, journalUrl, places, placeStatus } from '../../lib/macomisyon/places.js'
-import { BANK_GOALS, createBankStore } from '../../lib/macomisyon/bank/model.js'
+import { bankProgress, createBankStore, isBankDemo } from '../../lib/macomisyon/bank/model.js'
+import { devToolsFlag } from '../../lib/macomisyon/dev-tools.js'
 import { createStore, initialState } from '../../lib/macomisyon/depot/model.js'
 import { scoloStateFromEncounters } from '../../lib/macomisyon/scolo/model.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
 const route = useRoute()
 const lieu = computed(() => route.query.lieu)
-// Each source can fail independently. Only the index needs both sets of clues.
+const devTools = import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)
+// Each source can fail independently. Only the index needs all three.
 const interior = journalPlace(places, lieu.value)?.interior
 const { data } = await useAsyncData('journal-' + (interior || 'lieux'), async () => {
   const options = { timeout: 8000, retry: 0 }
-  const [depot, house] = await Promise.all([
+  const [depot, house, bank] = await Promise.all([
     interior && interior !== 'depot-q' ? null : $fetch('/api/macomisyon/depot-q', options).catch(() => null),
     interior && interior !== 'scolo' ? null : $fetch('/api/macomisyon/encounters', options)
       .then(result => ({ state: scoloStateFromEncounters(result?.encounters), status: 200 }))
       .catch(error => ({ state: null, status: error.statusCode || 502 })),
+    interior && interior !== 'bank' ? null : $fetch('/api/macomisyon/bank', options).catch(() => null),
   ])
-  return { depot, house }
+  return { depot, house, bank }
 })
 const demoDepot = ref(initialState())
 const depot = computed(() => data.value.depot?.active === false ? demoDepot.value
   : data.value.depot?.active === true ? data.value.depot : null)
-const bank = ref(createBankStore({ storage: null }).getState())
-const curiosity = computed(() => `Curiosité · ${bank.value.counts.curiosity} / ${BANK_GOALS.curiosity} visites simulées`)
+const demoBank = ref(devTools && isBankDemo(data.value.bank) ? createBankStore({ storage: null }).getState() : null)
+const bank = computed(() => bankProgress(data.value.bank, demoBank.value))
 const world = computed(() => describePlaces({
-  bankUnlocked: bank.value.completed.includes('curiosity'),
+  bankUnlocked: bank.value.state.completed.includes('curiosity'),
   depotRepaired: depot.value?.repaired,
   houseReady: data.value.house?.state?.ready,
 }))
@@ -42,7 +45,7 @@ const groups = computed(() => [
   { title: 'Dans le quartier', places: world.value.filter(place => !place.interior) },
 ])
 onMounted(() => {
-  bank.value = createBankStore().getState()
+  if (demoBank.value) demoBank.value = createBankStore().getState()
   if (data.value.depot?.active === false) demoDepot.value = createStore().getState()
 })
 </script>
@@ -67,11 +70,13 @@ onMounted(() => {
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
         <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :state="data.house.state" :status="data.house.status" />
-        <MacomisyonJournalBank v-else-if="door.interior === 'bank' && door.available" :state="bank" />
-        <div v-else-if="door.interior === 'bank'" class="curiosity">
-          <h2>Lever le rideau</h2>
-          <p>{{ curiosity }}</p>
-        </div>
+        <template v-else-if="door.interior === 'bank'">
+          <div class="curiosity">
+            <h2 v-if="!door.available">Lever le rideau</h2>
+            <p>{{ bank.label }}</p>
+          </div>
+          <MacomisyonJournalBank v-if="door.available" :state="bank.state" :demo="bank.simulated" />
+        </template>
         <a class="return" :href="journalPath + '#' + door.icon"><GameIcon name="back" />Retour aux lieux</a>
       </div>
     </article>
@@ -90,14 +95,14 @@ onMounted(() => {
               <div>
                 <h3>{{ place.name }}</h3>
                 <p>{{ place.description }}</p>
-                <p v-if="place.interior === 'bank' && !place.available">{{ curiosity }}</p>
-                <a v-else-if="place.interior" :href="journalUrl(place.interior)" class="depot-action">
+                <p v-if="place.interior === 'bank'">{{ bank.label }}</p>
+                <a v-if="place.interior && place.available" :href="journalUrl(place.interior)" class="depot-action">
                   {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
                 <a v-else-if="place.externalUrl" class="studio" :href="place.externalUrl" target="_blank" rel="noopener noreferrer">
                   {{ place.externalLabel }}<GameIcon name="external" :size="16" />
                 </a>
-                <small v-else-if="!place.kind"><GameIcon name="lock" :size="14" />{{ placeStatus(place) }}</small>
+                <small v-else-if="!place.kind && !place.interior"><GameIcon name="lock" :size="14" />{{ placeStatus(place) }}</small>
               </div>
             </li>
           </ul>

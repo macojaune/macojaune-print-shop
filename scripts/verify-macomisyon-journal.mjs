@@ -31,6 +31,20 @@ async function tabTo(page, selector) {
   }
   assert.fail('Cible clavier introuvable ' + selector)
 }
+async function readBank(page) {
+  const response = await page.request.get(new URL('/api/macomisyon/bank', map).href)
+  assert.equal(response.status(), 200)
+  const feed = await response.json()
+  assert.deepEqual(Object.keys(feed).sort(), ['active', 'curiosity', 'status'])
+  assert.ok(feed.active ? ['ready', 'unavailable'].includes(feed.status) : feed.status === 'disabled')
+  return feed
+}
+function checkCounter(text, feed) {
+  if (!feed.active) return assert.match(text, /Curiosité · (0 \/ 10 visites simulées|— \/ 25 visites · Campagne inactive)/)
+  assert.ok(text.includes(`Curiosité · ${feed.curiosity ?? '—'} / 25 visites`))
+  assert.equal(text.includes('indisponible'), feed.status === 'unavailable')
+  assert.doesNotMatch(text, /visites simulées/)
+}
 try {
   for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
     const page = await pageFor(width, height, false)
@@ -69,13 +83,21 @@ try {
       assert.equal(await page.locator('.depot-repair-count').count(), 0)
     }
     await page.locator('.return').click()
-    assert.match(await page.locator('#bank').innerText(), /Curiosité · 0 \/ 10/)
-    assert.equal(await page.locator('#bank a').count(), 0)
+    const bank = await readBank(page)
+    const unlocked = bank.active && bank.curiosity >= 25
+    checkCounter(await page.locator('#bank').innerText(), bank)
+    assert.equal(await page.locator('#bank a').count(), Number(unlocked))
     for (const suffix of ['', '&demo=rideau']) {
       await page.goto(url + '?lieu=bank' + suffix)
-      assert.doesNotMatch(await page.content(), /memebank|Voir le hall simulé/i)
-      assert.match(await page.locator('main').innerText(), /rideau fermé[\s\S]*Curiosité · 0 \/ 10/)
-      assert.equal(await page.locator('.journal-project, summary').count(), 0)
+      checkCounter(await page.locator('.curiosity').innerText(), bank)
+      assert.doesNotMatch(await page.content(), /Voir le hall simulé/i)
+      if (unlocked) {
+        assert.match(await page.locator('.journal-project').innerText(), /memebank/i)
+      } else {
+        assert.doesNotMatch(await page.content(), /memebank/i)
+        assert.match(await page.locator('main').innerText(), /rideau fermé/)
+        assert.equal(await page.locator('.journal-project, summary').count(), 0)
+      }
     }
     await check(page, width + '-banque')
     console.log('PASS sans JS', width, 'dépôt actif', depot.active, 'rencontres HTTP', feed.status())
@@ -105,19 +127,33 @@ try {
       version: 1, counts: { curiosity: 10, newsletter: 32, applications: 20, qualified: 5, admitted: 3 }, betaOpen: true,
     }))
   })
+  const bank = await readBank(inside)
   for (const [name, slug] of [['La banque', 'bank'], ['Le hangar', 'depot-q'], ['La maison aux cartons', 'maison']]) {
     await inside.goto(map, { waitUntil: 'domcontentloaded' })
     await inside.locator('.map-tools button:enabled').first().waitFor()
     await inside.evaluate(disableWebGL)
     await inside.getByRole('button', { name: 'Les lieux', exact: true }).click()
     await inside.locator('.place-row').filter({ hasText: name }).click()
+    if (slug === 'bank') {
+      const demo = !bank.active && await inside.locator('.maco-dev-toggle').count() === 1
+      if (!demo && !(bank.active && bank.curiosity >= 25)) {
+        await inside.locator('.bank-curiosity').filter({ hasText: 'Curiosité' }).waitFor()
+        checkCounter(await inside.locator('.bank-curiosity').innerText(), bank)
+        assert.equal(await inside.locator('.enter-depot').count(), 0)
+        await inside.goto(url + '?lieu=bank&demo=rideau')
+        checkCounter(await inside.locator('.curiosity').innerText(), bank)
+        assert.doesNotMatch(await inside.locator('main').innerText(), /memebank/i)
+        console.log('PASS sauvegarde locale ouverte ignorée sur la carte et dans le carnet')
+        continue
+      }
+    }
     await inside.locator('.enter-depot').click()
     await inside.waitForURL(url + '?lieu=' + slug)
     await inside.locator('.journal-project').waitFor()
-    if (slug === 'bank') assert.match(await inside.locator('.meter b').first().innerText(), /32 \/ 8/)
+    if (slug === 'bank') assert.equal(await inside.locator('.meter b').first().innerText(), bank.active ? '0 / 8' : '32 / 8')
+    console.log('PASS panne WebGL intérieure', name)
   }
   await inside.close()
-  console.log('PASS trois pannes WebGL intérieures, sauvegarde banque')
 
   const page = await pageFor(1366, 850, true)
   await page.goto(map, { waitUntil: 'domcontentloaded' })

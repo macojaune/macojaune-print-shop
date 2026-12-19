@@ -5,6 +5,7 @@ import JournalProject from './JournalProject.vue'
 
 const props = defineProps({
   state: { type: Object, required: true },
+  demo: Boolean,
 })
 const missions = computed(() => bankSteps.map(step => ({
   ...step,
@@ -23,7 +24,7 @@ const missions = computed(() => bankSteps.map(step => ({
     :missions="missions"
   >
     <template #intro>
-      <p><strong>Démonstration · compteurs simulés</strong> — {{ bankProject.note(state) }}</p>
+      <p><strong>{{ demo ? 'Démonstration · compteurs simulés' : 'Les étapes du hall restent simulées.' }}</strong> {{ bankProject.note(state) }}</p>
     </template>
     <template #mission="{ mission }">
       <template v-if="mission.id === 'beta'">

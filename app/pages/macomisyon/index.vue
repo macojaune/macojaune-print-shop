@@ -3,7 +3,7 @@ import GameIcon from '../../components/macomisyon/GameIcon.vue'
 import { STORAGE_KEY as DEPOT_STORAGE_KEY, createStore } from '../../lib/macomisyon/depot/model.js'
 import { createScoloStore, scoloStateFromEncounters, weapons as scoloWeapons } from '../../lib/macomisyon/scolo/model.js'
 import { describePlaces, journalUrl, placeStatus } from '../../lib/macomisyon/places.js'
-import { BANK_GOALS, BANK_STORAGE_KEY, createBankStore } from '../../lib/macomisyon/bank/model.js'
+import { BANK_STORAGE_KEY, bankProgress, createBankStore, isBankDemo, simulateBankCampaign } from '../../lib/macomisyon/bank/model.js'
 import { devToolsFlag, registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
@@ -18,7 +18,36 @@ type MapHandle = { focusProject: (id: string) => Promise<unknown>; resetView: ()
 const route = useRoute()
 const router = useRouter()
 const map = ref<MapHandle | null>(null)
-const bankState = ref(createBankStore({ storage: null }).getState())
+const devTools = import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)
+type BankFeed = { active: boolean; status: 'disabled' | 'ready' | 'unavailable'; curiosity: number | null }
+type BankStore = ReturnType<typeof createBankStore>
+const bankFeed = shallowRef<BankFeed | null>(null)
+const demoBank = shallowRef<ReturnType<BankStore['getState']> | null>(null)
+const simulatedBank = shallowRef<ReturnType<BankStore['getState']> | null>(null)
+const bank = computed(() => bankProgress(bankFeed.value, demoBank.value, simulatedBank.value))
+const bankState = computed(() => bank.value.state)
+let bankStore: BankStore | undefined
+let bankPending = false
+async function refreshBank() {
+  if (bankPending || document.hidden) return
+  bankPending = true
+  let next: BankFeed
+  try {
+    next = await $fetch<BankFeed>('/api/macomisyon/bank', { timeout: 8000, retry: 0 })
+    if (!isBankDemo(next) && next?.active !== true) throw new Error('Invalid bank state')
+  } catch {
+    next = { active: true, status: 'unavailable', curiosity: bankFeed.value?.curiosity ?? null }
+  } finally {
+    bankPending = false
+  }
+  if (!alive) return
+  if (isBankDemo(next) !== isBankDemo(bankFeed.value)) {
+    simulatedBank.value = null
+    bankStore = devTools && isBankDemo(next) ? createBankStore() : undefined
+    demoBank.value = bankStore?.getState() ?? null
+  }
+  bankFeed.value = next
+}
 let scoloStore: ReturnType<typeof createScoloStore>
 const emptyHouse = () => createScoloStore({ storage: null }).getState()
 const liveHouse = ref(emptyHouse())
@@ -64,15 +93,13 @@ function resumeEncounters() {
   scoloStore.reset()
   try { localStorage.removeItem(overrideKey) } catch { /* Memory-only simulation. */ }
 }
-const bankLoaded = ref(false)
+const bankLoaded = computed(() => bankFeed.value !== null)
 const bankUnlocked = computed(() => bankState.value.completed.includes('curiosity'))
 const inDepot = computed(() => route.query.lieu === 'depot-q')
 const inBank = computed(() => route.query.lieu === 'bank' && bankUnlocked.value)
 const inScolo = computed(() => route.query.lieu === 'scolo')
 const interior = computed(() => inDepot.value ? 'depot-q' : inBank.value ? 'bank' : inScolo.value ? 'scolo' : null)
 const inInterior = computed(() => !!interior.value)
-let bankStore: ReturnType<typeof createBankStore> | undefined
-let unsubscribeBank: (() => void) | undefined
 const selected = ref<string | null>(null)
 const panel = ref<'guide' | 'places' | 'help' | null>(null)
 const guideKey = 'macomisyon-guide-v1'
@@ -97,7 +124,11 @@ const depotError = ref(false)
 const demoRepaired = ref(false)
 const depotRepaired = computed(() => depotFeed.value?.active ? depotFeed.value.repaired : depotFeed.value?.active === false && demoRepaired.value)
 let depotPending = false
-let depotTimer: ReturnType<typeof setInterval>
+let progressTimer: ReturnType<typeof setInterval>
+function refreshProgress() {
+  void refreshDepot()
+  void refreshBank()
+}
 async function refreshDepot() {
   if (depotPending || document.hidden) return
   depotPending = true
@@ -158,19 +189,15 @@ watch([mapError, interiorError, interior], ([failed, inside], _, onCleanup) => {
 })
 
 onMounted(() => {
-  void refreshDepot()
-  depotTimer = setInterval(refreshDepot, 30000)
-  document.addEventListener('visibilitychange', refreshDepot)
+  refreshProgress()
+  progressTimer = setInterval(refreshProgress, 30000)
+  document.addEventListener('visibilitychange', refreshProgress)
   scoloStore = createScoloStore()
-  if (import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)) {
+  if (devTools) {
     try { if (localStorage.getItem(overrideKey) === '1') simulatedHouse.value = scoloStore.getState() } catch { /* Storage may be disabled. */ }
   }
   document.addEventListener('visibilitychange', refreshEncounters)
   void refreshEncounters()
-  bankStore = createBankStore()
-  bankState.value = bankStore.getState()
-  bankLoaded.value = true
-  unsubscribeBank = bankStore.subscribe(next => { bankState.value = next })
   unregisterDev = registerDevSections('world', devWorldSections)
   if (!route.query.lieu) {
     try { if (localStorage.getItem(guideKey) === 'seen') return } catch { /* Storage may be disabled. */ }
@@ -179,11 +206,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
-  clearInterval(depotTimer)
-  document.removeEventListener('visibilitychange', refreshDepot)
+  clearInterval(progressTimer)
+  document.removeEventListener('visibilitychange', refreshProgress)
   document.removeEventListener('visibilitychange', refreshEncounters)
   placeObserver?.disconnect()
-  unsubscribeBank?.()
   unregisterDev?.()
 })
 
@@ -276,17 +302,26 @@ watch([() => route.query.lieu, bankUnlocked, bankLoaded], ([lieu, unlocked, read
 }, { immediate: true })
 
 async function bankAction(action: string, id?: string) {
+  if (!devTools || !bankLoaded.value) return
   const wasUnlocked = bankUnlocked.value
-  if (action === 'contribute' && id) bankStore?.contribute(id)
-  else if (action === 'qualify') bankStore?.qualify()
-  else if (action === 'invite') bankStore?.invite()
-  else if (action === 'openBeta') bankStore?.openBeta()
-  else if (action === 'scenario' && id) bankStore?.loadScenario(id)
+  bankStore ??= simulateBankCampaign(bankFeed.value)
+  if (action === 'contribute' && id) bankStore.contribute(id)
+  else if (action === 'qualify') bankStore.qualify()
+  else if (action === 'invite') bankStore.invite()
+  else if (action === 'openBeta') bankStore.openBeta()
+  else if (action === 'scenario' && id) bankStore.loadScenario(id)
+  if (isBankDemo(bankFeed.value)) demoBank.value = bankStore.getState()
+  else simulatedBank.value = bankStore.getState()
   if (!wasUnlocked && bankUnlocked.value) {
     liveMessage.value = 'Le rideau se lève : tu peux entrer dans la banque.'
     await nextTick()
     if (alive && !inInterior.value) enterButton.value?.focus({ preventScroll: true })
-  } else if (id === 'curiosity') liveMessage.value = `${bankState.value.counts.curiosity} visites sur ${BANK_GOALS.curiosity}.`
+  } else if (id === 'curiosity') liveMessage.value = bank.value.label
+}
+function resumeBank() {
+  simulatedBank.value = null
+  bankStore = undefined
+  void refreshBank()
 }
 
 // Simulation controls live in the development panel, outside the product UI.
@@ -318,12 +353,18 @@ function devWorldSections() {
     actions: [{ id: 'reset-all', label: 'Repartir en nouveau visiteur', tone: 'reset' as const, run: resetEverything }],
   }
   if (inScolo.value) return [scolo, global]
+  const resume = { id: 'live', label: 'Reprendre les visites de la campagne', run: resumeBank }
+  if (inBank.value && simulatedBank.value) return [
+    { id: 'memebank', title: 'La banque', context: 'interior' as const, actions: [resume] }, global,
+  ]
   if (inInterior.value) return [global]
   return [
     {
       id: 'memebank', title: 'La banque', context: 'map' as const, focus: selected.value === 'memebank',
-      status: `${bankState.value.counts.curiosity}/${BANK_GOALS.curiosity} visites`,
+      status: `${bankState.value.counts.curiosity ?? '—'}/${bank.value.goal} visites`,
+      note: bank.value.simulated ? 'Simulation locale active.' : 'Une action démarre une simulation sur cette carte uniquement.',
       actions: [
+        ...(simulatedBank.value ? [resume] : []),
         { id: 'visit', label: '+1 visite', disabled: !bankLoaded.value, run: () => bankAction('contribute', 'curiosity') },
         { id: 'open', label: 'Lever le rideau', disabled: !bankLoaded.value || bankUnlocked.value, run: () => bankAction('scenario', 'discovered') },
         { id: 'beta', label: 'Coffre VHS ouvert (final)', disabled: !bankLoaded.value, run: () => bankAction('scenario', 'beta') },
@@ -471,12 +512,12 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
             </header>
             <div class="place-detail-content">
               <p>{{ currentPlace.description }}</p>
+              <div v-if="selected === 'memebank' && (!bankUnlocked || !isBankDemo(bankFeed))" class="bank-curiosity" role="status">
+                <span>{{ bankLoaded ? bank.label : 'Chargement des visites…' }}</span>
+              </div>
               <a v-if="currentPlace?.kind === 'external' && currentPlace.externalUrl && currentPlace.externalLabel" class="enter-depot" :href="currentPlace.externalUrl" target="_blank" rel="noopener noreferrer" :aria-label="`${currentPlace.externalLabel} (nouvel onglet)`">{{ currentPlace.externalLabel }}<GameIcon name="external" /></a>
               <button v-else-if="currentPlace?.available && currentPlace.interior" ref="enterButton" type="button" class="enter-depot" :disabled="entering" @click="enterPlace">{{ entering ? 'On y va…' : currentPlace.enterLabel }}<GameIcon name="arrow" /></button>
-              <div v-else-if="selected === 'memebank'" class="bank-curiosity">
-                <span>Curiosité · {{ bankState.counts.curiosity }} / {{ BANK_GOALS.curiosity }} visites</span>
-              </div>
-              <button v-else-if="currentPlace && !currentPlace.kind" type="button" class="closed-place" @click="selectPlace('quilivreou')"><GameIcon name="lock" :size="16" />Lieu fermé<span>Approcher le hangar</span></button>
+              <button v-else-if="selected !== 'memebank' && !currentPlace.kind" type="button" class="closed-place" @click="selectPlace('quilivreou')"><GameIcon name="lock" :size="16" />Lieu fermé<span>Approcher le hangar</span></button>
             </div>
           </section>
         </div>
