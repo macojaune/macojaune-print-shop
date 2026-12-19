@@ -49,3 +49,14 @@ export function createScoloStore({ storage = browserStorage() } = {}) {
     },
   };
 }
+
+// A missing feed is different from a valid feed with no encounters yet.
+// Never merge real encounters with the browser's development simulation.
+export function scoloStateFromEncounters(encounters) {
+  if (!Array.isArray(encounters)) return null;
+  const store = createScoloStore({ storage: null });
+  for (const encounter of encounters) {
+    if (Number.isFinite(Date.parse(encounter?.occurredAt))) store.validate(encounter.weapon);
+  }
+  return store.getState();
+}

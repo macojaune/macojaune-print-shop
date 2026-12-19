@@ -1,11 +1,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
-import { BANK_GOALS } from '../../lib/macomisyon/bank/model.js'
+import { admissionsFor, bankProject, bankSituation, bankSteps as steps, countForStep, statusForStep } from '../../lib/macomisyon/bank/interior.js'
 import { registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
 const props = defineProps({ paused: { type: Boolean, default: false }, state: { type: Object, required: true } })
-const emit = defineEmits(['action'])
+const emit = defineEmits(['unavailable', 'action'])
 const surface = ref(null)
 const markers = ref([])
 const panel = ref(null)
@@ -14,16 +14,12 @@ const panelHeading = ref(null)
 const inventoryButton = ref(null)
 const loading = ref(true)
 const error = ref(false)
+watch(error, value => emit('unavailable', value))
 const announcement = ref('')
 let world = null
 let alive = true
 let selectionRequest = 0
 let previousFocus = null
-const steps = [
-  { id: 'newsletter', number: 1, icon: 'mail', short: 'Le guichet déborde', title: 'Submerger le guichet', goal: BANK_GOALS.newsletter, unit: 'inscriptions newsletter', description: 'Le tube pneumatique livre les inscriptions au premier employé. Plus le courrier arrive, moins il regarde ailleurs.', effect: 'Les enveloppes s’empilent sur le comptoir, tombent au sol et attirent une file d’attente. Après l’objectif, la pile continue de monter.', action: 'Simuler une inscription newsletter' },
-  { id: 'applications', number: 2, icon: 'file', short: 'Les dossiers s’emballent', title: 'Occuper le deuxième bureau', goal: BANK_GOALS.applications, unit: 'formulaires reçus', description: 'Chaque candidature rejoint le bureau du deuxième employé. Il tamponne. Il classe. Il perd de vue le coffre.', effect: 'Le tampon s’active, les dossiers envahissent le bureau et débordent après le quota. Reçu ne veut jamais dire admis.', action: 'Simuler un formulaire reçu' },
-  { id: 'beta', number: 3, icon: 'tape', short: 'Le coffre VHS', title: 'Ouvrir les archives', goal: 1, unit: 'ouverture explicite', description: 'Pendant que les deux bureaux font diversion, la porte révèle le vrai trésor : des cassettes vidéo, rien que des cassettes.', effect: 'Le coffre pivote, le tapis se déroule et plusieurs VHS dégringolent sur le tapis et le sol. Les deux employés restent occupés à leur bureau.' },
-]
 const scenarios = [
   { id: 'discovered', title: 'Hall ouvert, guichets vides', text: 'Trois postes à découvrir, la diversion commence.' },
   { id: 'ready', title: 'Objectifs atteints, coffre fermé', text: 'Les deux bureaux sont occupés. La bêta attend sa décision.' },
@@ -32,19 +28,14 @@ const scenarios = [
   { id: 'new', title: 'Réinitialiser la banque et revenir au monde', text: 'Remet uniquement cette banque à zéro, sans modifier le hangar.' },
 ]
 const current = computed(() => steps.find(step => step.id === selected.value))
-const countFor = step => step.id === 'beta' ? Number(props.state.betaOpen) : props.state.counts[step.id]
-const statusFor = step => countFor(step) >= step.goal ? 'completed' : step.id === 'beta' && !props.state.counts.admitted ? 'blocked' : 'active'
+const countFor = step => countForStep(step, props.state)
+const statusFor = step => statusForStep(step, props.state)
 const completedCount = computed(() => steps.filter(step => statusFor(step) === 'completed').length)
 const currentCount = computed(() => current.value ? countFor(current.value) : 0)
 const excess = computed(() => current.value ? Math.max(0, currentCount.value - current.value.goal) : 0)
 const canQualify = computed(() => props.state.counts.qualified < props.state.counts.applications)
 const canInvite = computed(() => props.state.counts.admitted < props.state.counts.qualified)
-const situation = computed(() => {
-  const { newsletter, applications } = props.state.counts
-  if (props.state.betaOpen) return newsletter > BANK_GOALS.newsletter || applications > BANK_GOALS.applications ? 'Les bureaux débordent. Le coffre passe inaperçu.' : 'Les VHS sont accessibles. Les employés restent à leur bureau.'
-  if (!newsletter && !applications) return 'Trois étapes pour détourner l’attention.'
-  return newsletter + ' courriers · ' + applications + ' dossiers. La diversion prend forme.'
-})
+const situation = computed(() => bankSituation(props.state))
 const sceneDescription = computed(() => props.state.betaOpen
   ? 'Le coffre est ouvert : des VHS garnissent les rayonnages et débordent sur le tapis et le sol. Deux employés font face à leurs bureaux, occupés par les piles.'
   : 'Une grande banque en coupe. Étape 1 à gauche : courrier et file d’attente. Étape 2 au deuxième bureau : dossiers reçus. Étape 3 au fond : coffre à VHS fermé.')
@@ -172,7 +163,7 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
     </div>
 
     <footer class="depot-dock">
-      <div class="depot-status"><div><h2>Memebank sous pression</h2><p>{{ situation }}</p></div><span class="depot-repair-count" :aria-label="completedCount + ' étapes accomplies sur 3'"><b>{{ completedCount }}</b><span>/ 3</span></span></div>
+      <div class="depot-status"><div><h2>{{ bankProject.heading }}</h2><p>{{ situation }}</p></div><span class="depot-repair-count" :aria-label="completedCount + ' étapes accomplies sur 3'"><b>{{ completedCount }}</b><span>/ 3</span></span></div>
       <div class="depot-dock-actions"><button id="bank-missions" ref="inventoryButton" type="button" class="depot-action" @click="openPanel('inventory')"><GameIcon name="tape" />Les Komisyon<GameIcon name="arrow" /></button><button type="button" class="depot-project-button" @click="choose('project')"><GameIcon name="bank" />Le projet</button></div>
     </footer>
 
@@ -181,9 +172,9 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
         <header class="depot-panel-bar"><span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : 'Komisyon · Étape ' + current?.number }}</span><button type="button" aria-label="Fermer le panneau" @click="closePanel"><GameIcon name="close" /></button></header>
         <div class="depot-panel-content">
           <template v-if="panel === 'project'">
-            <h2 id="bank-panel-title" ref="panelHeading" tabindex="-1">Memebank</h2><p class="depot-lead">La banque des mèmes.</p><p>Une institution beaucoup trop sérieuse pour ce qu’elle protège. Dans le coffre : des VHS, uniquement des VHS.</p>
-            <div class="depot-project-story"><GameIcon name="tape" :size="50" /><p>Le casse, c’est la diversion : on submerge les deux bureaux pendant que les archives deviennent accessibles. Les employés ont bien trop à classer pour regarder le coffre.</p></div>
-            <button type="button" class="depot-action" @click="openPanel('inventory')">Voir les trois étapes<GameIcon name="arrow" /></button><p class="depot-note">Le hall s’est ouvert après {{ state.counts.curiosity }} visites. Les deux bureaux progressent en parallèle. La bêta reste une décision distincte.</p>
+            <h2 id="bank-panel-title" ref="panelHeading" tabindex="-1">{{ bankProject.title }}</h2><p class="depot-lead">{{ bankProject.lead }}</p><p>{{ bankProject.description }}</p>
+            <div class="depot-project-story"><GameIcon name="tape" :size="50" /><p>{{ bankProject.story }}</p></div>
+            <button type="button" class="depot-action" @click="openPanel('inventory')">Voir les trois étapes<GameIcon name="arrow" /></button><p class="depot-note">{{ bankProject.note(state) }}</p>
           </template>
           <template v-else-if="panel === 'inventory'">
             <h2 id="bank-panel-title" ref="panelHeading" tabindex="-1">Organiser la diversion</h2><p>Choisis une étape pour la retrouver dans la banque et voir ce qui s’y accumule.</p>
@@ -197,9 +188,9 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
             <p v-if="excess" class="bank-over-goal">+{{ excess }} au-delà du quota. Le bureau ne redescend pas : continue, il déborde encore.</p>
             <div class="depot-effect"><strong>Dans la banque</strong><p>{{ current.effect }}</p></div>
             <template v-if="current.id === 'beta'">
-              <dl class="bank-admissions"><div><dt>Formulaires reçus</dt><dd>{{ state.counts.applications }}</dd></div><div><dt>Candidatures qualifiées</dt><dd>{{ state.counts.qualified }}</dd></div><div><dt>Invitations envoyées</dt><dd>{{ state.counts.admitted }}</dd></div></dl>
-              <p class="depot-note bank-beta-rule">Formulaire reçu ≠ candidature retenue. Le coffre s’ouvre avec la bêta, après les premières invitations.</p>
-              <p class="depot-waiting">{{ state.betaOpen ? 'Bêta ouverte.' : 'Bêta pas encore ouverte.' }}</p>
+              <dl class="bank-admissions"><div v-for="item in admissionsFor(state)" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.count }}</dd></div></dl>
+              <p class="depot-note bank-beta-rule">{{ bankProject.betaRule }}</p>
+              <p class="depot-waiting">{{ bankProject.betaStatus(state) }}</p>
             </template>
             <button type="button" class="depot-text-button" @click="openPanel('inventory')">Toutes les Komisyon</button>
           </template>

@@ -33,6 +33,14 @@ Pour comparer une étape sans changer la branche de travail : `git show <repère
 
 L'intérieur est adressable par `/macomisyon?lieu=depot-q`. Le bouton Retour au monde et l'historique du navigateur permettent de changer de scène. La carte reste montée mais suspend son rendu quand le dépôt est affiché. Les scènes respectent la préférence système de réduction de mouvement. Leurs rendus, contrôles et ressources GPU sont libérés en quittant la route.
 
+## Carnet sans carte
+
+`/macomisyon/sans-carte` affiche les indices des huit lieux en HTML. Les liens ordinaires ouvrent les fiches et les Komisyon se déplient au clavier ou au toucher, même sans JavaScript. Les liens directs acceptent les mêmes valeurs de `?lieu=` que la carte. Le lien extérieur de la maison utilise l’alias `maison` pour garder le nom du projet caché. Un échec initial de la carte ouvre automatiquement le carnet. Une interruption laisse 2,5 secondes au navigateur pour restaurer le contexte.
+
+Chaque chargement lit la progression nécessaire sur le serveur. Le dépôt utilise les compteurs simulés seulement en cas de campagne explicitement inactive. Une erreur de lecture laisse les compteurs inconnus. La banque affiche le palier de curiosité, puis permet de consulter un aperçu du scénario « hall ouvert » sans modifier la sauvegarde. Avec JavaScript, la sauvegarde locale de la banque déjà ouverte et celle du dépôt en démonstration sont reprises après hydratation. Le carnet ne propose aucune commande du panneau Dev.
+
+Pour vérifier le bundle compilé, lancer `DEMO_URL=http://127.0.0.1:3000/macomisyon node scripts/verify-macomisyon-journal.mjs`. Le script compare le carnet aux API, teste le clavier sans JavaScript, les pannes de chaque scène et le retour à la carte. Les captures sont écrites dans `.impeccable/review/journal` ou le dossier indiqué par `JOURNAL_REVIEW_DIR`.
+
 ## Où modifier quoi
 
 | Fichier | Rôle |

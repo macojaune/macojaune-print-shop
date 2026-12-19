@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createScoloStore, weapons } from './scolo/model.js'
+import { createScoloStore, scoloStateFromEncounters, weapons } from './scolo/model.js'
+import { scoloHouse } from './scolo/interior.js'
 
 function browserStorage() {
   const values = new Map()
@@ -47,4 +48,42 @@ test('the development reset forgets every validated weapon on this device', () =
   assert.deepEqual(store.reset(), { completed: [], ready: false })
   assert.equal(storage.values.size, 0)
   assert.deepEqual(createScoloStore({ storage }).getState(), { completed: [], ready: false })
+})
+
+test('live encounters count each known weapon once, only for dated encounters', () => {
+  const occurredAt = '2026-10-10T12:34:56Z'
+  const state = scoloStateFromEncounters([
+    { weapon: 'coutelas', occurredAt },
+    { weapon: 'coutelas', occurredAt },
+    { weapon: 'sandale', occurredAt: 'invalid' },
+    { weapon: 'unknown', occurredAt },
+    null,
+  ])
+  assert.deepEqual(state, { completed: ['coutelas'], ready: false })
+  const { missions, situation } = scoloHouse(state)
+  assert.match(situation, /Une pièce/)
+  assert.deepEqual(missions.map(m => m.status), ['upcoming', 'completed', 'upcoming'])
+  assert.match(missions[1].description, /cuisine respire/)
+  assert.match(missions[1].effect, /mini-jeu est sorti/)
+  assert.match(missions[2].effect, /prochaine élimination au Digrain/)
+})
+
+test('the house moves only after all three weapons, independently for each request', () => {
+  const full = scoloStateFromEncounters(weapons.map(({ id }) => ({ weapon: id, occurredAt: '2026-10-10' })))
+  assert.equal(full.ready, true)
+  assert.equal(scoloHouse(full).title, 'Ça suffit !')
+  assert.deepEqual(scoloStateFromEncounters([]), { completed: [], ready: false })
+  for (const invalid of [undefined, null, {}, '']) assert.equal(scoloStateFromEncounters(invalid), null)
+})
+
+test('unavailable encounters do not mark the rooms as occupied or cleared', () => {
+  const house = scoloHouse(null)
+  assert.match(house.title, /indisponibles/)
+  assert.equal(house.situation, undefined)
+  assert.deepEqual(house.missions.map(m => m.title), weapons.map(w => w.label))
+  for (const mission of house.missions) {
+    assert.equal(mission.status, null)
+    assert.equal(mission.description, undefined)
+    assert.equal(mission.effect, undefined)
+  }
 })

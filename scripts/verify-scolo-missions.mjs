@@ -20,14 +20,23 @@ try {
     await page.goto(site, { waitUntil: 'domcontentloaded' })
     const entry = page.locator('a[href="/macomisyon"]').first()
     await entry.tap()
+    if (!webgl) {
+      await page.waitForURL('**/macomisyon/sans-carte')
+      await page.getByRole('link', { name: 'Entrer dans la maison' }).tap()
+      await page.getByRole('heading', { name: /Scolo · BÈT/ }).waitFor()
+      assert.equal(await page.locator('.journal-project summary').count(), 3)
+      assert.deepEqual(errors, [])
+      await context.close()
+      console.log('PASS mobile, repli sans WebGL et trois armes dans le carnet')
+      continue
+    }
     await page.getByRole('button', { name: 'Explorer la carte', exact: true }).click()
-    if (webgl) await page.locator('.map-tools button[aria-label="Zoomer"]:enabled').waitFor()
-    await button(webgl ? 'Les lieux' : 'Voir les lieux').tap()
+    await page.locator('.map-tools button[aria-label="Zoomer"]:enabled').waitFor()
+    await button('Les lieux').tap()
     await page.locator('.place-row').filter({ hasText: 'La maison aux cartons' }).tap()
     await button('Entrer dans la maison').tap()
     const house = page.locator('.scolo-house')
-    if (webgl) await house.locator('[data-station="sandale"]').waitFor()
-    else await house.getByText('La vue 3D est indisponible.', { exact: false }).first().waitFor()
+    await house.locator('[data-station="sandale"]').waitFor()
     const feed = await page.request.get(new URL('/api/macomisyon/encounters', site).href)
     assert.equal(feed.status(), 200)
     const { encounters } = await feed.json()
@@ -52,11 +61,7 @@ try {
     }
     assert.equal(await house.getAttribute('data-ready'), 'true')
     assert.match(await house.locator('.depot-status h2').innerText(), /Ça suffit/i)
-    if (webgl) await house.locator('[data-station="digrain"]').tap()
-    else {
-      await button('Les Komisyon').tap()
-      await house.locator('[data-mission="digrain"]').tap()
-    }
+    await house.locator('[data-station="digrain"]').tap()
     assert.match(await page.locator('.depot-panel .depot-waiting').innerText(), /son mini-jeu est sorti/)
     assert.equal(await page.locator('.depot-panel').getByRole('link', { name: 'Jouer sur Scolo' }).getAttribute('href'), 'https://scolo.marvinl.com/#run')
     await button('Fermer le panneau').tap()
@@ -75,6 +80,6 @@ try {
     await devAction(page, 'scolo:live')
     assert.equal(await house.getAttribute('data-completed'), String(count))
     await context.close()
-    console.log('PASS mobile, ' + (webgl ? 'scène 3D' : 'repli sans WebGL') + ' : accueil, trois armes dans le désordre, final « Ça suffit » via le panneau Dev, retour, rechargement et remise à zéro')
+    console.log('PASS mobile, scène 3D, accueil, trois armes dans le désordre, final « Ça suffit » via le panneau Dev, retour, rechargement et remise à zéro')
   }
 } finally { await browser.close() }

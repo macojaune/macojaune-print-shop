@@ -1,44 +1,30 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
-import { weapons } from '../../lib/macomisyon/scolo/model.js'
+import { scoloHouse, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
 
 const props = defineProps({ state: { type: Object, required: true }, feedStatus: { type: String, default: 'ready' }, paused: Boolean })
+const emit = defineEmits(['unavailable'])
 const scene = ref(null)
 const panel = ref(null)
-const current = ref(null)
+const house = computed(() => scoloHouse(props.state))
+const selected = ref(null)
+const current = computed(() => house.value.missions.find(weapon => weapon.id === selected.value))
 const heading = ref(null)
 const inventory = ref(null)
 const ready = ref(false)
 const unavailable = ref(false)
-// « Trop de scolos », acte I: each validated weapon pushes the scolos into another room.
-const situation = computed(() => [
-  'Les scolos ont pris la maison. Trois armes à essayer.',
-  'Une pièce de libérée. Les scolos se sont repliés ailleurs.',
-  'Plus qu’une pièce. Les cartons s’empilent.',
-  'Ça suffit : tout est emballé, le camion attend.',
-][props.state.completed.length])
-const upcoming = {
-  sandale: 'Les scolos ont pris le canapé. Aucune sandale en vue.',
-  coutelas: 'Le coutelas attend dans son emballage. Les scolos traînent sur le plan de travail.',
-  digrain: 'La bombe de Digrain dort dans son carton. Les scolos se promènent sur la galerie.',
-}
-const done = {
-  sandale: 'La sandale est accrochée au mur comme un trophée. Le salon est libre… pour l’instant.',
-  coutelas: 'Le coutelas est planté au mur, au centre de la cible. La cuisine respire.',
-  digrain: 'Un nuage de Digrain flotte encore sur la galerie. Plus un scolo à l’horizon.',
-}
-const status = id => props.state.completed.includes(id) ? 'completed' : 'upcoming'
+watch(unavailable, value => emit('unavailable', value))
 let trigger
 async function open(name, id) {
   if (!panel.value) trigger = document.activeElement
-  current.value = weapons.find(weapon => weapon.id === id) || null
+  selected.value = id
   panel.value = name
   await nextTick()
   heading.value?.focus({ preventScroll: true })
 }
 async function close() {
-  current.value = null
+  selected.value = null
   panel.value = null
   await nextTick()
   const target = trigger?.isConnected && trigger !== document.body ? trigger : inventory.value
@@ -71,7 +57,7 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
 
     <footer class="depot-dock">
       <div class="depot-status" aria-live="polite">
-        <div><h2>{{ state.ready ? 'Ça suffit !' : 'Trop de scolos' }}</h2><p>{{ feedStatus === 'loading' ? 'Lecture des rencontres Scolo…' : feedStatus === 'error' ? 'Rencontres Scolo indisponibles. Recharge la carte pour réessayer.' : situation }}</p></div>
+        <div><h2>{{ house.title }}</h2><p>{{ feedStatus === 'loading' ? 'Lecture des rencontres Scolo…' : feedStatus === 'error' ? 'Rencontres Scolo indisponibles. Recharge la carte pour réessayer.' : house.situation }}</p></div>
         <span class="depot-repair-count" :aria-label="state.completed.length + ' Komisyon accomplies sur 3'"><b>{{ state.completed.length }}</b><span>/ 3</span></span>
       </div>
       <div class="depot-dock-actions">
@@ -82,33 +68,33 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
 
     <section v-if="panel" class="depot-panel" aria-labelledby="scolo-panel-title">
       <header class="depot-panel-bar">
-        <span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : 'Komisyon · ' + current.room }}</span>
+        <span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : 'Komisyon · ' + current.subtitle }}</span>
         <button type="button" aria-label="Fermer le panneau" @click="close"><GameIcon name="close" /></button>
       </header>
       <div class="depot-panel-content">
         <template v-if="panel === 'inventory'">
-          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">Chasser les scolos</h2>
-          <p>Chaque arme est validée par une vraie rencontre. L’arme utilisée décide du prochain mini-jeu.</p>
+          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ scoloProject.objective }}</h2>
+          <p>{{ scoloProject.rules }}</p>
           <div class="depot-inventory">
-            <button v-for="weapon in weapons" :key="weapon.id" type="button" :data-state="status(weapon.id)" :data-mission="weapon.id" @click="open('mission', weapon.id)">
-              <GameIcon :name="status(weapon.id) === 'completed' ? 'check' : 'lock'" />
-              <span class="depot-inventory-copy"><strong>{{ weapon.label }}</strong><small>{{ weapon.room }} · {{ status(weapon.id) === 'completed' ? 'Utilisée contre un scolo' : 'À venir' }}</small></span>
+            <button v-for="weapon in house.missions" :key="weapon.id" type="button" :data-state="weapon.status" :data-mission="weapon.id" @click="open('mission', weapon.id)">
+              <GameIcon :name="weapon.status === 'completed' ? 'check' : 'lock'" />
+              <span class="depot-inventory-copy"><strong>{{ weapon.title }}</strong><small>{{ weapon.subtitle }} · {{ weapon.status === 'completed' ? 'Utilisée contre un scolo' : 'À venir' }}</small></span>
             </button>
           </div>
         </template>
         <template v-else-if="panel === 'mission' && current">
-          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ current.label }}</h2>
-          <p>{{ status(current.id) === 'completed' ? done[current.id] : upcoming[current.id] }}</p>
-          <p class="depot-waiting">{{ status(current.id) === 'completed' ? 'Utilisée contre un scolo : son mini-jeu est sorti.' : 'À venir : la prochaine élimination ' + current.with + ' sortira son mini-jeu.' }}</p>
-          <a v-if="status(current.id) === 'completed'" class="depot-action" href="https://scolo.marvinl.com/#run" target="_blank" rel="noopener noreferrer">Jouer sur Scolo<GameIcon name="external" /></a>
+          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ current.title }}</h2>
+          <p>{{ current.description }}</p>
+          <p class="depot-waiting">{{ current.effect }}</p>
+          <a v-if="current.status === 'completed'" class="depot-action" :href="scoloProject.url" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /></a>
           <button type="button" class="depot-text-button" @click="open('inventory')">Toutes les Komisyon</button>
         </template>
         <template v-else>
-          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">Scolo · BÈT a milpat</h2>
-          <p>Sur Scolo, la dernière rencontre avec un scolopendre détermine le jeu disponible : l’arme utilisée pour l’éliminer devient le mini-jeu. Ici, chaque arme utilisée libère une pièce… et les scolos se replient ailleurs.</p>
-          <a class="depot-action" href="https://scolo.marvinl.com/#run" target="_blank" rel="noopener noreferrer">Jouer sur Scolo<GameIcon name="external" /></a>
-          <a v-for="id in ['sandale', 'coutelas']" :key="id" class="depot-text-button" :href="'https://scolo.marvinl.com/?classement=' + id" target="_blank" rel="noopener noreferrer">Classement {{ id === 'sandale' ? 'Sandale' : 'Coutelas' }} ↗</a>
-          <p class="depot-note">Digrain est à venir sur le site public.</p>
+          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ scoloProject.title }}</h2>
+          <p>{{ scoloProject.description }}</p>
+          <a class="depot-action" :href="scoloProject.url" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /></a>
+          <a v-for="ranking in scoloProject.rankings" :key="ranking.url" class="depot-text-button" :href="ranking.url" target="_blank" rel="noopener noreferrer">{{ ranking.label }} ↗</a>
+          <p class="depot-note">{{ scoloProject.note }}</p>
         </template>
       </div>
     </section>
