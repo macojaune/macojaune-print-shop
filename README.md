@@ -5,7 +5,6 @@ Macojaune is a Nuxt storefront and publishing site for Marvin's photo work. The 
 ## Current Stack
 
 - Nuxt application code, currently running on `nuxt` `^4.4.2`
-- TinaCMS for content editing and schema management
 - Nuxt Content for markdown-backed content
 - Stripe for checkout and payment collection
 - Turso/libSQL for small runtime configuration such as the photozine price
@@ -66,14 +65,7 @@ Core variables:
 - `NUXT_TURSO_URL`
 - `NUXT_TURSO_AUTH_TOKEN`
 
-TinaCMS variables are needed for the admin/editor workflow and Tina build steps:
-
-- `TINA_CLIENT_ID`
-- `TINA_TOKEN`
-- `TINA_SEARCH_TOKEN`
-- `BRANCH`
-
-R2 variables are required for any environment that needs Tina media upload or canonical run-image resolution:
+R2 variables are required for media import scripts and canonical run-image resolution:
 
 - `R2_ACCOUNT_ID`
 - `R2_ACCESS_KEY_ID`
@@ -93,8 +85,7 @@ npm run dev
 That command currently does three things:
 
 1. regenerates image manifests before startup
-2. starts TinaCMS in dev mode
-3. starts Nuxt with `.env`
+2. starts Nuxt with `.env`
 
 Useful supporting commands:
 
@@ -114,8 +105,7 @@ npm run build
 
 This runs:
 
-1. `tinacms build --skip-cloud-checks`
-2. `nuxi build`
+1. `nuxi build`
 
 For builds that must refresh generated media artifacts first:
 
@@ -137,10 +127,10 @@ npm run preview
 
 Deployment notes:
 
-- provide the Stripe, Turso, Tina, and R2 environment variables in the target environment
+- provide the Stripe, Turso, and R2 environment variables in the target environment
 - keep Node pinned to 20.x
 - preserve the generated Nuxt output produced by `nuxi build`
-- if media uploads are expected in production, the R2 credentials and public base URL must be configured
+- canonical run-image resolution needs the R2 credentials and public base URL
 
 ## Image Pipeline Status
 
@@ -149,7 +139,7 @@ The repo no longer uses the old local `public/pictures` model for run images as 
 Current state:
 
 - canonical run-image refs are `/media/runs/<asset-id>`
-- Tina uploads for runs go through the custom R2 media store
+- run images are imported with the repository scripts (`import:series`, `upload:pictures`)
 - masters are stored in a private R2 prefix
 - public derivatives and manifests are delivered from the CDN-backed R2 public prefixes
 - the 7-series run catalog was backfilled to the canonical R2-backed model on 2026-03-27
@@ -171,6 +161,6 @@ More detail lives in:
 - `content/runs` contains the structured photo-series catalog
 - `content/projects` contains project case-study style entries
 - `content/blog` contains editorial content
-- `tina/config.ts` defines the content schema used by the editor
-- `server/api` contains Stripe checkout endpoints and media APIs
+- content is edited directly as markdown in `content/`, without a CMS
+- `server/api` contains Stripe checkout endpoints and media delivery routes
 - `scripts/` contains migration, import, and media-sync utilities
