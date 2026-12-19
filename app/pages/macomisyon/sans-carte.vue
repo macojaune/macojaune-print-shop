@@ -24,11 +24,9 @@ const demoDepot = ref(initialState())
 const depot = computed(() => data.value.depot?.active === false ? demoDepot.value
   : data.value.depot?.active === true ? data.value.depot : null)
 const bank = ref(createBankStore({ storage: null }).getState())
-// Read the existing demo without modifying the visitor's saved scenario.
-const previewBank = computed(() => lieu.value === 'bank' && route.query.demo === 'rideau' && !bank.value.completed.includes('curiosity'))
-const hall = computed(() => previewBank.value ? createBankStore({ storage: null }).loadScenario('discovered') : bank.value)
+const curiosity = computed(() => `Curiosité · ${bank.value.counts.curiosity} / ${BANK_GOALS.curiosity} visites simulées`)
 const world = computed(() => describePlaces({
-  bankUnlocked: hall.value.completed.includes('curiosity'),
+  bankUnlocked: bank.value.completed.includes('curiosity'),
   depotRepaired: depot.value?.repaired,
   houseReady: data.value.house?.state?.ready,
 }))
@@ -69,12 +67,10 @@ onMounted(() => {
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
         <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :state="data.house.state" :status="data.house.status" />
-        <MacomisyonJournalBank v-else-if="door.interior === 'bank' && door.available" :state="hall" />
+        <MacomisyonJournalBank v-else-if="door.interior === 'bank' && door.available" :state="bank" />
         <div v-else-if="door.interior === 'bank'" class="curiosity">
           <h2>Lever le rideau</h2>
-          <p>Curiosité · {{ hall.counts.curiosity }} / {{ BANK_GOALS.curiosity }} visites simulées</p>
-          <p>Dans cette démo, le hall ouvre après {{ BANK_GOALS.curiosity }} visites. Tu peux voir la suite sans changer tes compteurs.</p>
-          <a class="depot-action" :href="journalUrl('bank') + '&demo=rideau'">Voir le hall simulé<GameIcon name="arrow" /></a>
+          <p>{{ curiosity }}</p>
         </div>
         <a class="return" :href="journalPath + '#' + door.icon"><GameIcon name="back" />Retour aux lieux</a>
       </div>
@@ -94,8 +90,9 @@ onMounted(() => {
               <div>
                 <h3>{{ place.name }}</h3>
                 <p>{{ place.description }}</p>
-                <a v-if="place.interior" :href="journalUrl(place.interior)" class="depot-action">
-                  {{ place.available ? place.enterLabel : 'Voir le palier de curiosité' }}<GameIcon name="arrow" :size="18" />
+                <p v-if="place.interior === 'bank' && !place.available">{{ curiosity }}</p>
+                <a v-else-if="place.interior" :href="journalUrl(place.interior)" class="depot-action">
+                  {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
                 <a v-else-if="place.externalUrl" class="studio" :href="place.externalUrl" target="_blank" rel="noopener noreferrer">
                   {{ place.externalLabel }}<GameIcon name="external" :size="16" />
