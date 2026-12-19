@@ -34,6 +34,8 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     scoloOrigin: '',
+    // ISO instant from which Scolo weapon uses count for the house (NUXT_SCOLO_CAMPAIGN_START).
+    scoloCampaignStart: '',
     stripe: {
       key: stripeSecretKey,
       webhookSecret: stripeWebhookSecret,
