@@ -30,3 +30,38 @@ export const places = [
     enterLabel: 'Entrer dans la maison', available: true,
   },
 ]
+
+// Both views use the same clues, including the effects of completed missions.
+export function describePlaces({ houseReady, depotRepaired, bankUnlocked }) {
+  return places.map(place => {
+    if (place.id === 'scolo' && houseReady) {
+      return { ...place, description: 'Tous les cartons sont fermés. Un panneau « À louer » est planté dans la cour et le camion attend.' }
+    }
+    if (place.id === 'quilivreou' && depotRepaired) {
+      return { ...place, description: 'Le gyrophare s’est éteint et la camionnette repart en livraison. Tu peux entrer.' }
+    }
+    if (place.id === 'memebank' && bankUnlocked) {
+      return { ...place, available: true, description: 'Le rideau est levé. On entend un drôle de remue-ménage derrière le guichet. Entre pour découvrir ce qui se cache ici.' }
+    }
+    return place
+  })
+}
+
+/** @param {Place} place */
+export function placeStatus(place) {
+  if (place.kind === 'discovery') return 'À découvrir sur la carte'
+  if (place.kind === 'external') return 'Site du studio à découvrir'
+  return place.available ? 'Une porte est ouverte' : 'Encore fermé'
+}
+
+export const journalPath = '/macomisyon/sans-carte'
+
+// Only known interiors can be addressed. Keep even the exterior links anonymous.
+export function journalUrl(interior) {
+  if (!interior || !places.some(place => place.interior === interior)) return journalPath
+  return journalPath + '?lieu=' + (interior === 'scolo' ? 'maison' : interior)
+}
+
+export function journalPlace(list, lieu) {
+  return list.find(place => place.interior && place.interior === (lieu === 'maison' ? 'scolo' : lieu))
+}

@@ -600,3 +600,26 @@ test('Scolo opens without WebGL and returns to the selected house without advanc
   assert.equal(h.focused(), button('Entrer dans la maison'))
   assert.deepEqual(h.storageWrites, writes)
 })
+
+test('the journal preserves anonymous clues and only accepts known interiors', () => {
+  const { describePlaces, journalPath, journalUrl, journalPlace, places } = placesModule
+  const list = describePlaces({})
+  assert.deepEqual(list, places)
+  assert.equal(journalUrl(['bank']), journalPath)
+  assert.equal(journalUrl('https://example.test/'), journalPath)
+  assert.equal(journalPlace(list, undefined), undefined)
+  for (const place of list) {
+    const link = journalUrl(place.interior)
+    assert.doesNotMatch(place.name + place.description + link, /scolo|memebank|quilivreou|shootareas|zikak|omasla|kokolo/i)
+    if (!place.interior) continue
+    const alias = new URL(link, 'https://example.test').searchParams.get('lieu')
+    assert.equal(journalPlace(list, alias), place)
+    assert.equal(journalPlace(list, place.interior), place)
+  }
+  assert.equal(journalPlace(list, 'bank').available, false)
+  const updated = describePlaces({ houseReady: true, bankUnlocked: true, depotRepaired: true })
+  assert.match(journalPlace(updated, 'maison').description, /À louer/)
+  assert.match(journalPlace(updated, 'depot-q').description, /camionnette/)
+  assert.equal(journalPlace(updated, 'bank').available, true)
+  assert.equal(journalPlace(places, 'bank').available, false)
+})

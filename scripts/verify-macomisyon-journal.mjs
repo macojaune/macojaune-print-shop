@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { mkdir } from 'node:fs/promises'
+
+const map = process.env.DEMO_URL || 'http://127.0.0.1:3000/macomisyon'
+const url = map + '/sans-carte'
+const output = process.env.JOURNAL_REVIEW_DIR || '.impeccable/review/journal'
+await mkdir(output, { recursive: true })
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const errors = []
+const pageFor = async (width, height, javaScriptEnabled) => {
+  const page = await browser.newPage({ viewport: { width, height }, javaScriptEnabled, reducedMotion: 'reduce', hasTouch: width < 1000 })
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', entry => { if (/hydration|mismatch/i.test(entry.text())) errors.push(entry.text()) })
+  page.setDefaultTimeout(15000)
+  return page
+}
+async function check(page, name) {
+  await page.locator('.journal').waitFor()
+  assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/)
+  assert.equal(await page.locator('canvas, .maco-dev').count(), 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  assert.deepEqual(await page.locator('main :is(a,summary)').evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 44).map(el => el.innerText)), [])
+  assert.deepEqual(await page.locator('.paper p,.leaf:first-child p').evaluateAll(els => els.filter(el => !el.closest('.depot-status') && getComputedStyle(el).color !== 'rgb(26, 48, 42)').map(el => el.innerText)), [])
+  await page.screenshot({ fullPage: true, path: output + '/' + name + '.png' })
+}
+async function tabTo(page, selector) {
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    if (await page.locator(selector + ':focus-visible').count()) return
+  }
+  assert.fail('Cible clavier introuvable ' + selector)
+}
+try {
+  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
+    const page = await pageFor(width, height, false)
+    await page.goto(map)
+    await tabTo(page, '.journal-access')
+    await page.keyboard.press('Enter')
+    await page.waitForURL(url)
+    assert.equal(await page.locator('.leaf li').count(), 8)
+    assert.doesNotMatch(await page.locator('main').innerHTML(), /memebank|quilivreou|scolo|shootareas|omasla|kokolo|zikak/i)
+    assert.equal(await page.locator('.studio').getAttribute('href'), 'https://maggma.studio/')
+    await check(page, width + '-lieux')
+    await tabTo(page, 'a[href$="lieu=depot-q"]')
+    await page.keyboard.press('Enter')
+    await page.waitForURL(url + '?lieu=depot-q')
+    await tabTo(page, 'summary')
+    await page.keyboard.press('Space')
+    await page.locator('details[open] p').first().waitFor()
+    const depot = await (await page.request.get(new URL('/api/macomisyon/depot-q', map).href)).json()
+    assert.equal(await page.locator('summary').count(), depot.active ? 3 : 4)
+    if (depot.active) {
+      for (const [i, id] of ['inscrits', 'boutiques', 'retours'].entries()) {
+        assert.equal(await page.locator('.meter b').nth(i).innerText(), depot.counts[id] + ' / ' + depot.goals[id])
+      }
+    } else assert.match(await page.locator('main').innerText(), /compteurs simulés/)
+    await check(page, width + '-depot')
+    await page.locator('.return').click()
+    await page.locator('a[href$="lieu=maison"]').click()
+    await check(page, width + '-maison')
+    const feed = await page.request.get(new URL('/api/macomisyon/encounters', map).href)
+    if (feed.ok()) {
+      const completed = new Set((await feed.json()).encounters.map(item => item.weapon))
+      assert.equal(await page.locator('[data-state=completed]').count(), completed.size)
+      assert.equal(await page.locator('summary').count(), 3)
+    } else {
+      assert.match(await page.locator('main').innerText(), /Rencontres Scolo indisponibles/i)
+      assert.equal(await page.locator('.depot-repair-count').count(), 0)
+    }
+    await page.locator('.return').click()
+    await page.locator('a[href$="lieu=bank"]').click()
+    assert.doesNotMatch(await page.locator('main').innerText(), /memebank/i)
+    await page.getByText('Voir le hall simulé').click()
+    await page.locator('summary').last().click()
+    assert.match(await page.locator('main').innerText(), /compteurs simulés/)
+    await check(page, width + '-banque')
+    console.log('PASS sans JS', width, 'dépôt actif', depot.active, 'rencontres HTTP', feed.status())
+    await page.close()
+  }
+  const fallback = await pageFor(390, 844, true)
+  const disableWebGL = () => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return /webgl/i.test(type) ? null : original.call(this, type, ...args)
+    }
+  }
+  await fallback.addInitScript(disableWebGL)
+  for (const [from, to] of [['', ''], ['?lieu=depot-q', '?lieu=depot-q'], ['?lieu=scolo', '?lieu=maison']]) {
+    await fallback.goto(map + from, { waitUntil: 'domcontentloaded' })
+    await fallback.waitForURL(url + to)
+    await check(fallback, 'sans-webgl' + (to.split('=')[1] || '-lieux'))
+  }
+  console.log('PASS bascule WebGL')
+  await fallback.close()
+
+  // The exterior still renders when only the next canvas fails.
+  const inside = await pageFor(1024, 800, true)
+  await inside.addInitScript(() => {
+    localStorage.setItem('macomisyon-guide-v1', 'seen')
+    localStorage.setItem('macomisyon-bank-demo-v1', JSON.stringify({
+      version: 1, counts: { curiosity: 10, newsletter: 32, applications: 20, qualified: 5, admitted: 3 }, betaOpen: true,
+    }))
+  })
+  for (const [name, slug] of [['La banque', 'bank'], ['Le hangar', 'depot-q'], ['La maison aux cartons', 'maison']]) {
+    await inside.goto(map, { waitUntil: 'domcontentloaded' })
+    await inside.locator('.map-tools button:enabled').first().waitFor()
+    await inside.evaluate(disableWebGL)
+    await inside.getByRole('button', { name: 'Les lieux', exact: true }).click()
+    await inside.locator('.place-row').filter({ hasText: name }).click()
+    await inside.locator('.enter-depot').click()
+    await inside.waitForURL(url + '?lieu=' + slug)
+    await inside.locator('.journal-project').waitFor()
+    if (slug === 'bank') assert.match(await inside.locator('.meter b').first().innerText(), /32 \/ 8/)
+  }
+  await inside.close()
+  console.log('PASS trois pannes WebGL intérieures, sauvegarde banque')
+
+  const page = await pageFor(1366, 850, true)
+  await page.goto(map, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Explorer la carte', exact: true }).click()
+  await page.locator('.map-tools button:enabled').first().waitFor()
+  await page.screenshot({ path: output + '/carte-3d.png' })
+  for (const [name, selector] of [['Le hangar', '.depot-q'], ['La maison aux cartons', '.scolo-house']]) {
+    await page.getByRole('button', { name: 'Les lieux', exact: true }).click()
+    await page.locator('.place-row').filter({ hasText: name }).click()
+    await page.locator('.enter-depot').click()
+    await page.locator(selector + ' canvas').first().waitFor()
+    await page.locator(selector + ' .depot-dock-actions button').first().click()
+    await page.locator('.depot-inventory button').first().click()
+    await page.locator('.depot-panel-content h2').waitFor()
+    await page.locator('.world-back').click()
+    await page.locator('.place-detail').waitFor()
+  }
+  await page.locator('.journal-link').click()
+  await check(page, 'bureau-js')
+  assert.deepEqual(errors, [])
+  console.log('PASS carte 3D, dépôt, maison, retour, pied de carte et hydratation')
+} finally { await browser.close() }

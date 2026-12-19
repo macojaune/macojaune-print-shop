@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createStore, initialState, missionsFor, statusFor, completedMainCount, deriveWorldState } from '~/lib/macomisyon/depot/model.js'
+import { depotMissionDetails, depotProject, depotSituation } from '~/lib/macomisyon/depot/interior.js'
 import { createWorld } from '~/lib/macomisyon/depot/world.js'
 import { registerDevSections } from '~/lib/macomisyon/dev-tools.js'
 
@@ -9,7 +10,7 @@ const props = defineProps({
   sharedState: { type: Object, default: null },
   stale: Boolean,
 })
-const emit = defineEmits(['state-change', 'ready', 'error'])
+const emit = defineEmits(['unavailable', 'state-change', 'ready', 'error'])
 const viewport = ref(null)
 const canvas = ref(null)
 const labels = ref(null)
@@ -20,19 +21,16 @@ const selected = ref(null)
 const state = ref(props.sharedState ?? initialState())
 const missions = computed(() => missionsFor(state.value))
 const error = ref(false)
+watch(error, value => emit('unavailable', value))
 const loading = ref(true)
 const announcement = ref('')
 const completedCount = computed(() => completedMainCount(state.value))
-const currentMission = computed(() => missions.value.find(mission => mission.id === selected.value))
-const locked = computed(() => currentMission.value && statusFor(currentMission.value.id, state.value) === 'blocked')
-const missionDescription = computed(() => {
-  const mission = currentMission.value
-  if (!mission || !locked.value) return mission?.description
-  if (!state.value.active) return mission.hint
-  const prerequisite = missions.value.find(item => item.id === mission.requires)
-  return `Cette étape attend la mission « ${prerequisite.short} ».`
+const currentMission = computed(() => {
+  const mission = missions.value.find(mission => mission.id === selected.value)
+  return mission && depotMissionDetails(mission, state.value)
 })
-const currentCount = computed(() => currentMission.value ? state.value.counts[currentMission.value.id] : 0)
+const locked = computed(() => currentMission.value?.status === 'blocked')
+const currentCount = computed(() => currentMission.value?.count ?? 0)
 const currentReached = computed(() => currentMission.value && currentCount.value >= currentMission.value.goal)
 const paths = {
   people: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21v-4a6 6 0 0 1 12 0v4m1-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 5 5v2',
@@ -192,7 +190,7 @@ onBeforeUnmount(() => {
     <footer class="depot-dock">
       <div class="depot-status">
         <div>
-          <h2>{{ state.repaired ? 'Le dépôt reprend vie' : 'Dépôt Q à l’arrêt' }}</h2>
+          <h2>{{ depotSituation(state) }}</h2>
           <p v-if="stale" role="status">Actualisation indisponible. Dernière progression connue affichée.</p>
           <p v-else>{{ state.repaired ? 'Les colis partent. La suite reste à écrire.' : 'Trois Komisyon pour relancer les expéditions.' }}</p>
         </div>
@@ -212,11 +210,11 @@ onBeforeUnmount(() => {
         </header>
         <div class="depot-panel-content">
           <template v-if="panel === 'project'">
-            <h2 id="depot-panel-title" ref="panelHeading" tabindex="-1">QuiLivreOù</h2>
-            <p class="depot-lead">Qui livre vraiment chez nous ?</p>
-            <p>Un catalogue de boutiques nourri par des expériences de commande. D’abord en Guadeloupe et en Martinique, pour savoir ce qui arrive vraiment à destination.</p>
-            <div class="depot-project-story"><span aria-hidden="true">Q</span><p>Ce Fenwick représente le projet. Quand les trois Komisyon sont accomplies, le chariot se relève, le rideau s’ouvre et les colis repartent.</p></div>
-            <a class="depot-action" href="https://quilivreou.marvinl.com" target="_blank" rel="noopener noreferrer">Ouvrir QuiLivreOù<svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.arrow" /></svg></a>
+            <h2 id="depot-panel-title" ref="panelHeading" tabindex="-1">{{ depotProject.title }}</h2>
+            <p class="depot-lead">{{ depotProject.lead }}</p>
+            <p>{{ depotProject.description }}</p>
+            <div class="depot-project-story"><span aria-hidden="true">Q</span><p>{{ depotProject.story }}</p></div>
+            <a class="depot-action" :href="depotProject.url" target="_blank" rel="noopener noreferrer">{{ depotProject.action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.arrow" /></svg></a>
             <button type="button" class="depot-text-button" @click="openPanel('inventory')">Voir les Komisyon du dépôt</button>
           </template>
 
@@ -226,7 +224,7 @@ onBeforeUnmount(() => {
             <div class="depot-inventory">
               <button v-for="mission in missions" :key="mission.id" type="button" :data-state="statusFor(mission.id, state)" @click="choose(mission.id)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths[statusFor(mission.id, state) === 'blocked' ? 'lock' : statusFor(mission.id, state) === 'completed' ? 'check' : mission.icon]" /></svg>
-                <span class="depot-inventory-copy"><strong>{{ statusFor(mission.id, state) === 'blocked' ? 'Étape verrouillée' : mission.short }}</strong><small>{{ statusFor(mission.id, state) === 'blocked' ? 'Toucher pour trouver un indice' : mission.role === 'bonus' ? 'Bonus facultatif' : statusFor(mission.id, state) === 'completed' ? 'Accomplie' : 'Mission principale' }}</small></span>
+                <span class="depot-inventory-copy"><strong>{{ statusFor(mission.id, state) === 'blocked' ? depotProject.locked : mission.short }}</strong><small>{{ statusFor(mission.id, state) === 'blocked' ? 'Toucher pour trouver un indice' : mission.role === 'bonus' ? 'Bonus facultatif' : statusFor(mission.id, state) === 'completed' ? 'Accomplie' : 'Mission principale' }}</small></span>
                 <span class="depot-inventory-count">{{ statusFor(mission.id, state) === 'blocked' ? '?' : `${state.counts[mission.id]}/${mission.goal}` }}</span>
               </button>
             </div>
@@ -234,11 +232,11 @@ onBeforeUnmount(() => {
           </template>
 
           <template v-else-if="panel === 'mission' && currentMission">
-            <div class="depot-mission-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths[locked ? 'lock' : currentMission.icon]" /></svg><h2 id="depot-panel-title" ref="panelHeading" tabindex="-1">{{ locked ? 'Étape verrouillée' : currentMission.title }}</h2></div>
-            <p>{{ missionDescription }}</p>
+            <div class="depot-mission-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths[locked ? 'lock' : currentMission.icon]" /></svg><h2 id="depot-panel-title" ref="panelHeading" tabindex="-1">{{ currentMission.title }}</h2></div>
+            <p>{{ currentMission.description }}</p>
             <div class="depot-goal"><strong>{{ currentCount }}<span>/ {{ currentMission.goal }}</span></strong><span>{{ currentMission.unit }}<br>{{ locked ? 'enregistrés en avance' : currentReached ? 'objectif atteint' : 'objectif' }}</span></div>
             <div class="depot-gauge" role="progressbar" :aria-label="`Progression : ${currentMission.unit}`" :aria-valuenow="Math.min(currentCount, currentMission.goal)" :aria-valuemax="currentMission.goal" :aria-valuetext="`${currentCount} sur ${currentMission.goal}${locked ? ', étape verrouillée' : ''}`"><span :style="{ transform: `scaleX(${Math.min(currentCount / currentMission.goal, 1)})` }" /></div>
-            <p v-if="locked && currentReached" class="depot-waiting">Le compteur est prêt. L’étape sera validée dès que sa condition sera remplie.</p>
+            <p v-if="locked && currentReached" class="depot-waiting">{{ currentMission.effect }}</p>
             <div v-else-if="!locked" class="depot-effect"><strong>Dans le dépôt</strong><p>{{ currentMission.effect }}</p></div>
             <button type="button" class="depot-text-button" @click="openPanel('inventory')">Toutes les Komisyon</button>
             <p v-if="locked || currentReached" class="depot-note">{{ locked ? 'Le compteur avance même quand l’étape est verrouillée.' : 'Les contributions continuent au-delà de l’objectif.' }}</p>

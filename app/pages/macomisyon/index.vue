@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import GameIcon from '../../components/macomisyon/GameIcon.vue'
 import { STORAGE_KEY as DEPOT_STORAGE_KEY, createStore } from '../../lib/macomisyon/depot/model.js'
-import { createScoloStore, weapons as scoloWeapons } from '../../lib/macomisyon/scolo/model.js'
-import { places } from '../../lib/macomisyon/places.js'
-import type { Place } from '../../lib/macomisyon/places.js'
+import { createScoloStore, scoloStateFromEncounters, weapons as scoloWeapons } from '../../lib/macomisyon/scolo/model.js'
+import { describePlaces, journalUrl, placeStatus } from '../../lib/macomisyon/places.js'
 import { BANK_GOALS, BANK_STORAGE_KEY, createBankStore } from '../../lib/macomisyon/bank/model.js'
 import { devToolsFlag, registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
@@ -37,9 +36,9 @@ async function refreshEncounters() {
   fetchingEncounters = true
   try {
     const { encounters } = await $fetch<{ encounters: { weapon: string, occurredAt: string }[] }>('/api/macomisyon/encounters')
-    const store = createScoloStore({ storage: null })
-    for (const encounter of encounters) if (Number.isFinite(Date.parse(encounter.occurredAt))) store.validate(encounter.weapon)
-    liveHouse.value = store.getState()
+    const state = scoloStateFromEncounters(encounters)
+    if (!state) throw new Error('Invalid encounter feed')
+    liveHouse.value = state
     feedStatus.value = 'ready'
   } catch {
     feedStatus.value = 'error'
@@ -135,25 +134,28 @@ let placeTrigger: HTMLElement | null = null
 let alive = true
 let savedMapView: MapView | undefined
 
-const worldPlaces = computed(() => places.map(place => {
-  if (place.id === 'scolo' && scoloState.value.ready) {
-    return { ...place, description: 'Tous les cartons sont fermés. Un panneau « À louer » est planté dans la cour et le camion attend.' }
-  }
-  if (place.id === 'quilivreou' && depotRepaired.value) {
-    return { ...place, description: 'Le gyrophare s’est éteint et la camionnette repart en livraison. Tu peux entrer.' }
-  }
-  if (place.id === 'memebank' && bankUnlocked.value) {
-    return { ...place, available: true, description: 'Le rideau est levé. On entend un drôle de remue-ménage derrière le guichet. Entre pour découvrir ce qui se cache ici.' }
-  }
-  return place
+const worldPlaces = computed(() => describePlaces({
+  houseReady: scoloState.value.ready,
+  depotRepaired: depotRepaired.value,
+  bankUnlocked: bankUnlocked.value,
 }))
 const currentPlace = computed(() => worldPlaces.value.find(place => place.id === selected.value))
+const journal = computed(() => journalUrl(route.query.lieu))
+// With JS enabled the HTML parser treats noscript children as raw text.
+// journalUrl only returns fixed local paths and never echoes the query.
+const noScriptLink = computed(() => `<a class="journal-access" href="${journal.value}">Découvrir les lieux et leurs Komisyon sans carte</a>`)
+const interiorError = ref(false)
+watch(interior, () => { interiorError.value = false })
 
-function placeStatus(place: Place) {
-  if (place.kind === 'discovery') return 'À découvrir sur la carte'
-  if (place.kind === 'external') return 'Site du studio à découvrir'
-  return place.available ? 'Une porte est ouverte' : 'Encore fermé'
-}
+// Give the browser a chance to restore a temporarily lost WebGL context.
+// A failed first render has no context to restore.
+watch([mapError, interiorError, interior], ([failed, inside], _, onCleanup) => {
+  if (!failed && !inside) return
+  const redirect = () => window.location.replace(journal.value)
+  if (failed && !loaded.value) return redirect()
+  const timer = setTimeout(redirect, 2500)
+  onCleanup(() => clearTimeout(timer))
+})
 
 onMounted(() => {
   void refreshDepot()
@@ -397,6 +399,8 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
       <h1>Maco’misyon<span aria-hidden="true">.</span></h1>
     </header>
 
+    <!-- eslint-disable-next-line vue/no-v-html -- static markup with an allowlisted local URL, see noScriptLink -->
+    <noscript v-html="noScriptLink" />
     <section class="game-console" :class="{ 'is-interior': inInterior }" aria-label="Le monde de Maco’misyon">
       <div v-if="inInterior" class="console-topline">
         <button ref="backButton" class="world-back" type="button" @click="leavePlace"><GameIcon name="back" />Retour au monde</button>
@@ -408,7 +412,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
             <MacomisyonJarryMap ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
           <div v-if="!loaded && !mapError" class="world-loading" aria-live="polite"><strong>On ouvre la carte.</strong><span>Les lumières s’allument.</span></div>
-          <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Tu peux quand même découvrir les lieux et accéder aux Komisyon disponibles depuis la liste.</span><button type="button" class="game-button" @click="togglePanel('places', $event)">Voir les lieux</button></div>
+          <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal">Voir les lieux</a></div>
 
           <div class="map-title"><h2>Découvre<br> mes projets</h2><p>Choisis un lieu sur la carte.</p></div>
           <div class="map-tools" aria-label="Commandes de la carte">
@@ -477,13 +481,13 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
           </section>
         </div>
 
-        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" :feed-status="simulatedHouse ? 'ready' : feedStatus" />
+        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" :feed-status="simulatedHouse ? 'ready' : feedStatus" @unavailable="interiorError = $event" />
         <ClientOnly v-if="inBank">
-          <LazyMacomisyonMemeBank :state="bankState" @action="bankAction" />
+          <LazyMacomisyonMemeBank :state="bankState" @unavailable="interiorError = $event" @action="bankAction" />
           <template #fallback><div class="world-loading"><strong>On pousse la porte.</strong><span>Le sérieux est sous surveillance.</span></div></template>
         </ClientOnly>
         <ClientOnly v-if="inDepot">
-          <LazyMacomisyonDepotQ v-if="depotFeed" :key="depotFeed.active ? 'live' : 'demo'" :stale="depotError" :shared-state="depotFeed.active ? depotFeed : null" @state-change="demoRepaired = $event.repaired" />
+          <LazyMacomisyonDepotQ v-if="depotFeed" :key="depotFeed.active ? 'live' : 'demo'" :stale="depotError" :shared-state="depotFeed.active ? depotFeed : null" @unavailable="interiorError = $event" @state-change="demoRepaired = $event.repaired" />
           <div v-else class="world-loading" role="status">
             <strong>{{ depotError ? 'La progression du dépôt est indisponible.' : 'Ouverture du dépôt…' }}</strong>
             <button v-if="depotError" type="button" class="game-button" @click="refreshDepot">Réessayer</button>
@@ -495,11 +499,12 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 
     <footer class="game-footer">
       <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : 'Scolo · Trop de scolos' }}</span>
+      <a class="journal-link" :href="journal">Version sans carte</a>
       <a class="feedback-link" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer">Signaler un bug ou une amélioration</a>
     </footer>
     <p class="game-live" aria-live="polite">{{ liveMessage }}</p>
     <ClientOnly><MacomisyonDevPanel :context="devContext" /></ClientOnly>
-    <noscript>Active JavaScript pour explorer ce monde, entrer dans ses bâtiments et découvrir leurs Komisyon.</noscript>
+
   </main>
 </template>
 
@@ -523,7 +528,12 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 .world-back { font-weight: 600 !important; }
 .game-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #cae0ca; }
 .world-layer { position: absolute; inset: 0; }
-.feedback-link { display: inline-flex; align-items: center; min-height: 24px; margin-left: auto; color: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
+@media (scripting: none) {
+  .maco-game :is(.game-console, .game-skip, .game-footer) { display: none; }
+}
+.maco-game :deep(.journal-access) { display: grid; place-items: center; padding: 28px; margin: 12px; background: var(--game-ink); color: var(--game-yellow); text-decoration: underline; }
+.journal-link { display: inline-flex; align-items: center; min-height: 44px; flex-shrink: 0; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.feedback-link { display: inline-flex; align-items: center; min-height: 44px; text-align: right; margin-left: auto; color: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
 .map-title { position: absolute; left: 30px; top: 23px; color: #143c3e; pointer-events: none; }
 .map-title h2 { margin: 0; font: 400 clamp(32px, 3.5vw, 52px)/.92 Tanker, sans-serif; letter-spacing: -.02em; }
 .map-title p { color: inherit; margin: 10px 0 0; font-size: 12px; line-height: 1.4; }
