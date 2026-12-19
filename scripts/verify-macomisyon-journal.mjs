@@ -69,11 +69,14 @@ try {
       assert.equal(await page.locator('.depot-repair-count').count(), 0)
     }
     await page.locator('.return').click()
-    await page.locator('a[href$="lieu=bank"]').click()
-    assert.doesNotMatch(await page.locator('main').innerText(), /memebank/i)
-    await page.getByText('Voir le hall simulé').click()
-    await page.locator('summary').last().click()
-    assert.match(await page.locator('main').innerText(), /compteurs simulés/)
+    assert.match(await page.locator('#bank').innerText(), /Curiosité · 0 \/ 10/)
+    assert.equal(await page.locator('#bank a').count(), 0)
+    for (const suffix of ['', '&demo=rideau']) {
+      await page.goto(url + '?lieu=bank' + suffix)
+      assert.doesNotMatch(await page.content(), /memebank|Voir le hall simulé/i)
+      assert.match(await page.locator('main').innerText(), /rideau fermé[\s\S]*Curiosité · 0 \/ 10/)
+      assert.equal(await page.locator('.journal-project, summary').count(), 0)
+    }
     await check(page, width + '-banque')
     console.log('PASS sans JS', width, 'dépôt actif', depot.active, 'rencontres HTTP', feed.status())
     await page.close()
