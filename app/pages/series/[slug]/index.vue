@@ -334,7 +334,7 @@ const narrativeState = useState<{ intro: MarkdownDocument | null, interlude: Mar
 )
 
 if (import.meta.server) {
-    const { getRunNarrativeDocuments } = await import("../../../server/utils/run-narrative")
+    const { getRunNarrativeDocuments } = await import("~~/server/utils/run-narrative")
     narrativeState.value = await getRunNarrativeDocuments(String(serie.slug || route.params.slug || ""))
 }
 

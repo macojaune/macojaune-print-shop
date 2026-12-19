@@ -22,7 +22,6 @@ const stripeWebhookSecret =
 const generatedWatchIgnores = [
   "**/assets/photo-originals/**",
   "**/generated/**",
-  "**/public/admin/**",
   "**/public/derived/**",
 ]
 

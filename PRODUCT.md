@@ -28,7 +28,7 @@ Macojaune hides prints during outings, events, and trips. People learn about the
 
 ## Capabilities and Constraints
 
-- The site is a Nuxt application backed by markdown content, TinaCMS, Turso, Cloudflare R2, Stripe, and Umami.
+- The site is a Nuxt application backed by markdown content, Turso, Cloudflare R2, Stripe, and Umami.
 - Three Cho Kaché prints are already hidden.
 - An unfound print can expose a public location or keep its location hidden.
 - The exact locations and visibility choices for the current three prints have not yet been supplied in the repository.

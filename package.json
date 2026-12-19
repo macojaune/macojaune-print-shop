@@ -11,9 +11,9 @@
     "images:sync": "npm run run-images:sync && npm run project-images:sync",
     "import:series": "node scripts/import-series.mjs",
     "import:series:finalize": "node scripts/finalize-series-imports.mjs",
-    "build": "tinacms build --skip-cloud-checks && nuxi build",
+    "build": "nuxi build",
     "build:with-images": "npm run images:sync && npm run build",
-    "dev": "npm run images:sync && CHOKIDAR_USEPOLLING=1 tinacms dev -c \"CHOKIDAR_USEPOLLING=1 nuxi dev --dotenv .env\"",
+    "dev": "npm run images:sync && CHOKIDAR_USEPOLLING=1 nuxi dev --dotenv .env",
     "generate": "npm run images:sync && nuxi generate",
     "preview": "nuxi preview",
     "lint": "eslint .",
@@ -29,7 +29,6 @@
     "@nuxt/eslint-config": "^0.3.13",
     "@nuxt/image": "^2.0.0",
     "@nuxtjs/tailwindcss": "^6.12.0",
-    "@tinacms/cli": "1.5.46",
     "@types/node": "^20.14.1",
     "@unlok-co/nuxt-stripe": "^6.0.2",
     "autoprefixer": "^10.4.19",
@@ -58,7 +57,6 @@
     "rehype-external-links": "^3.0.0",
     "remark-emoji": "^5.0.0",
     "stripe": "^17.4.0",
-    "three": "0.180.0",
-    "tinacms": "1.6.4"
+    "three": "0.180.0"
   }
 }
