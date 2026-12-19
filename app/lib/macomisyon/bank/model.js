@@ -1,6 +1,7 @@
-// Memebank — Le casse du sérieux. Local demo only: no backend or Zikak rewards.
+// The historical prototype keeps its own goals and local storage.
 export const BANK_STORAGE_KEY = 'macomisyon-bank-demo-v1';
 export const BANK_GOALS = Object.freeze({ curiosity: 10, newsletter: 8, applications: 5 });
+const campaignGoals = Object.freeze({ ...BANK_GOALS, curiosity: 25 });
 
 export const bankMissions = Object.freeze([
   Object.freeze({
@@ -45,15 +46,39 @@ function copyState(state) {
   return { ...state, counts: { ...state.counts }, completed: [...state.completed] };
 }
 
-function resolve(state) {
-  const discovered = state.counts.curiosity >= BANK_GOALS.curiosity;
+function resolve(state, goals = BANK_GOALS) {
+  const discovered = state.counts.curiosity >= goals.curiosity;
   // Secondary counters accumulate independently, even while their missions are hidden.
   state.completed = discovered
-    ? missionIds.filter(id => state.counts[id] >= BANK_GOALS[id])
+    ? missionIds.filter(id => state.counts[id] >= goals[id])
     : [];
   // Resolution may close an invalid flag, but never opens the beta automatically.
   state.betaOpen = state.betaOpen === true && discovered && state.counts.admitted > 0;
   return state;
+}
+
+export function isBankDemo(feed) {
+  return feed?.active === false && feed.status === 'disabled';
+}
+
+// Only the public aggregate enters the campaign. Ignore any completed missions,
+// admissions or other fields supplied alongside it, including saved demo data.
+export function bankProgress(feed, demo = null, simulation = null) {
+  const disabled = isBankDemo(feed);
+  const local = disabled ? demo : simulation;
+  const goal = disabled && local ? BANK_GOALS.curiosity : campaignGoals.curiosity;
+  const known = feed?.active === true && ['ready', 'unavailable'].includes(feed.status)
+    && Number.isSafeInteger(feed.curiosity) && feed.curiosity >= 0;
+  const count = local?.counts.curiosity ?? (known ? feed.curiosity : null);
+  const state = local ?? initialState();
+  if (!local) {
+    state.counts.curiosity = count;
+    resolve(state, campaignGoals);
+  }
+  const unavailable = !local && !disabled && (!known || feed.status !== 'ready');
+  const note = local ? ' simulées' : disabled ? ' · Campagne inactive' : unavailable ? ' · Actualisation indisponible' : '';
+  const label = `Curiosité · ${count ?? '—'} / ${goal} visites${note}`;
+  return { state, goal, label, unavailable, simulated: !!local };
 }
 
 function restore(value) {
@@ -77,16 +102,26 @@ function browserStorage() {
 
 export function createBankStore({ storage = browserStorage() } = {}) {
   let state = initialState();
-  const listeners = new Set();
   try {
     const saved = storage?.getItem(BANK_STORAGE_KEY);
     if (saved) state = restore(JSON.parse(saved));
   } catch { /* Private browsing or corrupted data must not prevent the local demo. */ }
+  return simulationStore(state, storage, BANK_GOALS);
+}
 
+// An explicit Dev action forks the current campaign in memory for this map only.
+export function simulateBankCampaign(feed) {
+  const { state } = bankProgress(feed);
+  state.counts.curiosity ??= 0;
+  return simulationStore(state, null, campaignGoals);
+}
+
+function simulationStore(state, storage, goals) {
+  const listeners = new Set();
   const getState = () => copyState(state);
 
   function commit(next) {
-    state = resolve(next);
+    state = resolve(next, goals);
     try { storage?.setItem(BANK_STORAGE_KEY, JSON.stringify(state)); } catch { /* Keep playing in memory. */ }
     listeners.forEach(listener => listener(getState()));
     return getState();
@@ -126,14 +161,14 @@ export function createBankStore({ storage = browserStorage() } = {}) {
       const next = initialState();
       switch (id) {
         case 'new': break;
-        case 'discovered': next.counts.curiosity = BANK_GOALS.curiosity; break;
+        case 'discovered': next.counts.curiosity = goals.curiosity; break;
         case 'ready':
         case 'beta':
-          Object.assign(next.counts, BANK_GOALS, { qualified: 3, admitted: id === 'beta' ? 3 : 0 });
+          Object.assign(next.counts, goals, { qualified: 3, admitted: id === 'beta' ? 3 : 0 });
           next.betaOpen = id === 'beta';
           break;
         case 'beyond':
-          Object.assign(next.counts, { curiosity: 10, newsletter: 32, applications: 20, qualified: 5, admitted: 3 });
+          Object.assign(next.counts, { curiosity: goals.curiosity, newsletter: 32, applications: 20, qualified: 5, admitted: 3 });
           next.betaOpen = true;
           break;
         default: return getState();

@@ -14,7 +14,7 @@ const icon = { props: ['name'], setup: props => () => Vue.h('svg', { 'data-icon'
 
 // Run the real SFC handlers and render functions without a browser or WebGL.
 function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
-  const document = { hidden: false, addEventListener() {}, removeEventListener() {} }
+  const document = Object.assign(new EventTarget(), { hidden: false })
   class Element {
     constructor(tag, text = '') {
       Object.assign(this, { tag, text, props: {}, style: {}, children: [], parent: null })
@@ -134,7 +134,9 @@ function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
   return { storageWrites, renderer, compile, root, walk, all, byClass, text, click, keydown, document, focused: () => document.activeElement }
 }
 
-async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => ({ active: false })) {
+async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => ({ active: false }), {
+  readBank = () => ({ active: false, status: 'disabled', curiosity: null }), devTools = true,
+} = {}) {
   const h = harness(savedStorage)
   const route = Vue.reactive({ query: {} })
   const navigations = []
@@ -170,8 +172,9 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     '../../lib/macomisyon/dev-tools.js': devToolsModule,
   }, {
     useRoute: () => route,
-    useRuntimeConfig: () => ({ public: { macomisyonDevTools: true } }),
-    $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot() : { encounters: [] },
+    useRuntimeConfig: () => ({ public: { macomisyonDevTools: devTools } }),
+    $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot()
+      : path === '/api/macomisyon/bank' ? readBank() : { encounters: [] },
     useRouter: () => ({ push: navigate, replace: navigate }),
   })
   const app = h.renderer.createApp(page)
@@ -504,13 +507,65 @@ test('discovery and external places stay usable without WebGL and do not enter m
 
   await select('La banque')
   assert.match(h.text(dock()), new RegExp(`Curiosité · 0 / ${bankModule.BANK_GOALS.curiosity} visites`))
-  assert.doesNotMatch(h.text(dock()), /simul/i, 'Simulations stay in the development panel')
+  assert.match(h.text(dock()), /visites simulées/, 'The demo cannot be mistaken for real traffic')
   assert.match(h.text(h.byClass('game-live')[0]), /encore fermé/)
   await select('Le hangar')
   assert.match(h.text(dock()), /Entrer au dépôt/)
   await select('L’atelier')
   assert.match(h.text(dock()), /Lieu fermé/)
   assert.equal(navigations.length, 0)
+})
+
+test('bank visits follow the campaign across visibility changes, outages and explicit Dev overrides', async t => {
+  let visits = 24
+  const readBank = () => {
+    if (visits === null) throw Error('unavailable')
+    return { active: true, status: 'ready', curiosity: visits }
+  }
+  const h = await mountPage(t, undefined, undefined, undefined, { readBank })
+  const refresh = async () => {
+    h.document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  await h.select('La banque')
+  assert.match(h.text(h.dock()), /24 \/ 25 visites/)
+  assert.doesNotMatch(h.text(h.root), /memebank/i)
+  assert.equal(h.byClass('enter-depot').length, 0)
+  await h.devAction('memebank', 'visit')
+  assert.match(h.text(h.dock()), /25 \/ 25 visites simulées/)
+  assert.equal(h.byClass('enter-depot').length, 1)
+  await h.devAction('memebank', 'live')
+  assert.match(h.text(h.dock()), /24 \/ 25 visites/)
+  assert.equal(h.byClass('enter-depot').length, 0)
+  visits = null
+  await refresh()
+  assert.match(h.text(h.dock()), /24 \/ 25 visites.*indisponible/)
+  visits = 25
+  await refresh()
+  assert.match(h.text(h.dock()), /25 \/ 25 visites/)
+  assert.doesNotMatch(h.text(h.dock()), /indisponible|simul/i)
+  visits = null
+  await refresh()
+  assert.match(h.text(h.dock()), /25 \/ 25 visites.*indisponible/)
+  await h.click(h.byClass('enter-depot')[0])
+  assert.equal(h.route.query.lieu, 'bank')
+  assert.equal(h.all(node => node.props['data-interior'] === 'bank').length, 1)
+})
+
+test('a disabled campaign outside Dev never restores an open demo or responds to simulation actions', async t => {
+  const localStorage = { getItem: () => JSON.stringify(bankModule.createBankStore({ storage: null }).loadScenario('beta')) }
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage } })
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'window', descriptor)
+    else Reflect.deleteProperty(globalThis, 'window')
+  })
+  const h = await mountPage(t, undefined, undefined, undefined, { devTools: false })
+  await h.select('La banque')
+  await h.devAction('memebank', 'open')
+  assert.equal(h.byClass('enter-depot').length, 0)
+  assert.match(h.text(h.dock()), /Campagne inactive/)
+  assert.doesNotMatch(h.text(h.root), /memebank/i)
 })
 
 test('bank curiosity still unlocks the existing entrance and Escape leaves its interior alone', async t => {

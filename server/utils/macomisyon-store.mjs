@@ -10,6 +10,17 @@ const qloTypes = new Map([
 // Activation and receipts share one database clock and one serial write order.
 const nowSql = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 const schema = [
+  `CREATE TABLE IF NOT EXISTS visit_campaigns (
+    id TEXT PRIMARY KEY, actor TEXT NOT NULL, reason TEXT NOT NULL,
+    place TEXT NOT NULL, settings TEXT NOT NULL, created_at TEXT NOT NULL,
+    checked_at INTEGER, synced_at INTEGER, visitors INTEGER, pageviews INTEGER,
+    decision TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS visit_journal (
+    campaign TEXT NOT NULL REFERENCES visit_campaigns(id), actor TEXT NOT NULL,
+    until_ms INTEGER NOT NULL, recorded_at TEXT NOT NULL, decision TEXT NOT NULL,
+    metrics TEXT, failure TEXT, PRIMARY KEY(campaign, until_ms)
+  )`,
   `CREATE TABLE IF NOT EXISTS depot_q_campaign (
     id INTEGER PRIMARY KEY CHECK(id = 1), started_at TEXT NOT NULL,
     repaired_at TEXT, revealed_at TEXT
@@ -37,7 +48,7 @@ export async function initializeStore(client) {
   await client.batch(schema, 'write')
 }
 
-async function write(client, fn) {
+export async function writeStore(client, fn) {
   // A mounted SQLite volume can report transient contention at BEGIN or COMMIT.
   // Closing an uncommitted transaction rolls it back before retrying.
   for (let attempt = 0; ; attempt++) {
@@ -74,7 +85,7 @@ async function resolveThresholds(tx) {
 }
 
 export async function acceptEvent(client, event, hash) {
-  return write(client, async tx => {
+  return writeStore(client, async tx => {
     const { id, source, type, occurredAt } = event
     const prior = (await tx.execute({
       sql: 'SELECT body_hash, mission FROM depot_q_inbox WHERE source = ? AND id = ?',
@@ -169,7 +180,7 @@ function officeInput(action, input) {
 export async function administerDepot(client, action, input) {
   const parameters = officeInput(action, input)
   const encoded = JSON.stringify(parameters)
-  return write(client, async tx => {
+  return writeStore(client, async tx => {
     const prior = (await tx.execute({ sql: 'SELECT * FROM depot_q_operations WHERE id = ?', args: [input.id] })).rows[0]
     if (prior) {
       if (prior.action !== action || prior.actor !== input.actor || prior.reason !== input.reason || prior.parameters !== encoded) {

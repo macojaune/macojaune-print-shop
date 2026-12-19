@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BANK_STORAGE_KEY, BANK_GOALS, bankMissions, createBankStore } from './model.js';
+import { BANK_STORAGE_KEY, BANK_GOALS, bankMissions, bankProgress, createBankStore, simulateBankCampaign } from './model.js';
 
 const missionIds = ['curiosity', 'newsletter', 'applications'];
 const countIds = [...missionIds, 'qualified', 'admitted'];
@@ -48,6 +48,52 @@ function corruptSnapshot(snapshot) {
   snapshot.completed.push('invented');
   snapshot.betaOpen = !snapshot.betaOpen;
 }
+
+test('campaign sessions open the curtain at 25 without restoring any demo admissions', () => {
+  const saved = freshStore().loadScenario('beta');
+  for (const curiosity of [0, 10, 24, 25, 100]) {
+    for (const status of ['ready', 'unavailable']) {
+      const progress = bankProgress({ active: true, status, curiosity, ...saved }, saved);
+      assert.equal(progress.goal, 25);
+      assert.equal(progress.state.counts.curiosity, curiosity);
+      assert.deepEqual(progress.state.completed, curiosity >= 25 ? ['curiosity'] : []);
+      assert.equal(progress.state.counts.newsletter, 0);
+      assert.equal(progress.state.betaOpen, false);
+      assert.equal(progress.unavailable, status === 'unavailable');
+      assert.equal(progress.simulated, false);
+    }
+  }
+});
+
+test('an unknown or malformed feed remains locked and never displays an invented zero', () => {
+  const saved = freshStore().loadScenario('beta');
+  const malformed = [null, '25', -1, 25.5, Infinity, Number.MAX_SAFE_INTEGER + 1]
+    .map(curiosity => ({ active: true, status: 'ready', curiosity }));
+  for (const feed of [...malformed, null, {}, { active: true, status: 'unavailable', curiosity: null }]) {
+    const progress = bankProgress(feed, saved);
+    assert.equal(progress.state.counts.curiosity, null);
+    assert.deepEqual(progress.state.completed, []);
+    assert.match(progress.label, /— \/ 25 visites.*indisponible/);
+  }
+  const disabled = { active: false, status: 'disabled', curiosity: null };
+  assert.equal(bankProgress(disabled, saved).state.betaOpen, true);
+  assert.equal(bankProgress(disabled).state.betaOpen, false);
+});
+
+test('campaign simulations stay in memory and use the same curtain as live reads', t => {
+  const storage = memoryStorage(JSON.stringify(freshStore().loadScenario('beta')));
+  mockWindow(t, { localStorage: storage });
+  const feed = { active: true, status: 'ready', curiosity: 24 };
+  const live = bankProgress(feed);
+  const store = simulateBankCampaign(feed);
+  assert.deepEqual(store.getState(), live.state);
+  assert.deepEqual(store.contribute('curiosity').completed, ['curiosity']);
+  assert.equal(store.loadScenario('beyond').counts.curiosity, 25);
+  assert.equal(store.getState().betaOpen, true);
+  assert.deepEqual(bankProgress(feed), live);
+  assert.deepEqual(storage.reads, []);
+  assert.deepEqual(storage.writes, []);
+});
 
 test('exports the stable storage key, goals and three immutable French missions', () => {
   assert.equal(BANK_STORAGE_KEY, 'macomisyon-bank-demo-v1');
