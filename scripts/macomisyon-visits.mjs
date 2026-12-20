@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { visitSettings } from '../server/utils/macomisyon-visits.mjs'
 
 function fail(error, statusCode) {
   process.exitCode = 1
@@ -32,10 +33,10 @@ async function run() {
   if (action === 'configure') {
     try {
       body.input = JSON.parse(await readFile(args[0], 'utf8'))
+      visitSettings(body.input)
     } catch {
       return fail('invalid_operation_file')
     }
-    if (!body.input || typeof body.input !== 'object' || Array.isArray(body.input)) return fail('invalid_operation_file')
   }
 
   const response = await fetch(new URL('/api/macomisyon/admin/visits', url), {
