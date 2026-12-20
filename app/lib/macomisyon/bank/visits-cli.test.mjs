@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url'
 
 const script = fileURLToPath(new URL('../../../../scripts/macomisyon-visits.mjs', import.meta.url))
 const token = 'simulated-admin-token'
+const input = {
+  id: 'simulated-config', reason: 'Campagne simulée', place: 'bank', startAt: '2026-03-01T12:15:00Z',
+  websiteId: '843431ff-54a3-4b20-bcd6-00d495adc690', hostname: 'memebank.marvinl.com', paths: ['/'],
+}
 
 // Use a real child process and a simulated local admin API, with no inherited credentials.
 function run(args, url, credential = token) {
@@ -49,7 +53,6 @@ test('visits CLI sends only the declared request and prints the simulated API re
   const dir = await mkdtemp(join(tmpdir(), 'macomisyon-visits-cli-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const file = join(dir, 'operation.json')
-  const input = { id: 'simulated-config', paths: ['/simulation'] }
   await writeFile(file, JSON.stringify(input))
   for (const action of ['state', 'journal', 'sync', 'configure']) {
     for (const dryRun of ['state', 'journal'].includes(action) ? [false] : [false, true]) {
@@ -73,7 +76,8 @@ test('visits CLI refuses malformed inputs before sending credentials', async t =
   const dir = await mkdtemp(join(tmpdir(), 'macomisyon-visits-cli-invalid-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const file = join(dir, 'invalid.json')
-  for (const data of ['[]', 'null', token]) {
+  for (const data of ['[]', 'null', token, JSON.stringify({ ...input, websiteId: 'unknown' }),
+    JSON.stringify({ ...input, paths: ['/', '/other'] }), JSON.stringify({ ...input, campaign: '' })]) {
     await writeFile(file, data)
     failure(await run(['configure', file], url))
   }

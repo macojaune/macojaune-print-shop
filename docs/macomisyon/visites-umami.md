@@ -1,20 +1,15 @@
 # Visites de campagne de la banque
 
-La [règle de la première vague](memebank-paliers.md) ouvre le rideau à 25 sessions de campagne. La page teaser, son URL et sa date de publication restent à valider. Aucune correspondance ni date n’est installée par défaut. Ne pas activer un exemple comme campagne réelle.
+Le rideau de la banque s’ouvre à **25 visiteurs uniques** sur la [page d’accueil de Memebank](https://memebank.marvinl.com/) depuis le lancement de la [première campagne](memebank-paliers.md). Un visiteur correspond à un identifiant de session distinct dans Umami. Recharger la page pendant la même session ne fait pas progresser le compteur.
 
-| Lieu | Proposition à valider | Comptage |
-| --- | --- | --- |
-| Banque (`bank`) | `https://macojaune.com/teaser/banque?utm_campaign=banque-vague-1` | Sessions distinctes à partir de la publication UTC du teaser |
-| Carte, carnet, liens | `/macomisyon`, `/macomisyon/sans-carte`, `/link` | Exclus de cette campagne |
-
-Le site utilise son script existant. Le domaine historique `analytics.marvinl.com` redirige vers `analytics.macojaune.com`. Le serveur lit une seule fois le site déjà déclaré dans les layouts. Ni le carnet ni la carte n’envoient de nouvel événement de suivi.
+Seuls le domaine `memebank.marvinl.com` et le chemin exact `/` comptent, quelle que soit la provenance du visiteur. Le script de Memebank ignore les paramètres d’URL (`data-exclude-search="true"`). Il faut donc omettre le champ `campaign`. Consulter la carte ou le carnet sur Macojaune ne contribue pas au compteur.
 
 ## Avant activation
 
-1. Confirmer que le lien mène à une page publiée avec le script existant, que le domaine et le chemin correspondent à ceux reçus par Umami et que le filtrage des robots connus est actif (`DISABLE_BOT_CHECK` absent ou vide). Vérifier que la période n’a pas été purgée dans Umami.
-2. Choisir **un lien canonique**. Le filtre sur la chaîne de requête complète est strict. Un paramètre supplémentaire tel que `fbclid` ou `utm_source` exclut la vue. Tester le lien tel qu’il est effectivement distribué. Un accès sans la balise de campagne est exclu.
-3. Noter l’heure de publication en UTC, par exemple au format `YYYY-MM-DDTHH:mm:ss.sssZ`. Le serveur ignore une campagne future jusqu’à cette heure.
-4. Préparer l’administration et la configuration en gardant la lecture automatique désactivée. Après validation du lien, des droits et du début, activer la synchronisation sur l’environnement visé et contrôler le journal.
+1. **La PROD de Memebank n’envoie pas encore de visites à Umami.** Attendre le déploiement du suivi côté Memebank et vérifier qu’une visite apparaît sous le bon site, domaine et chemin. Le compteur ne peut pas récupérer les visites jamais collectées.
+2. Vérifier les droits de lecture du jeton sur le site Memebank, le filtrage des robots connus (`DISABLE_BOT_CHECK` absent ou vide) et la conservation des données sur toute la période.
+3. Obtenir de Marvin la date et l’heure de lancement en UTC (`YYYY-MM-DDTHH:mm:ss.sssZ`). Le serveur attend `startAt` avant d’interroger Umami.
+4. Garder la synchronisation désactivée pendant la validation de la configuration à blanc. Aucune campagne n’est installée par défaut. Après validation, enregistrer la campagne, activer la synchronisation sur l’environnement visé et contrôler le journal.
 
 ### Variables du serveur
 
@@ -38,17 +33,26 @@ node -e 'const token = process.env.MACOMISYON_ADMIN_TOKEN; if (!token) process.e
 
 Associer l’empreinte à un nom unique composé de lettres, chiffres, tirets ou soulignements, par exemple `{"agent-recette":"<empreinte hexadécimale>"}`. Le serveur déduit l’acteur du jeton. L’opérateur n’a besoin ni des identifiants Umami ni d’un accès direct à la base.
 
-Le fichier local `operation.json` contient exactement sept champs. Cet **exemple fictif** sert au contrôle à blanc.
+Le fichier local `operation.json` exige `id`, `reason`, `place`, `hostname`, `paths` et `startAt`. Les deux champs facultatifs sont `websiteId` et `campaign`. La CLI vérifie le fichier avant tout envoi et renvoie `invalid_operation_file` en cas d’erreur. Le serveur applique les mêmes contrôles à chaque opération `configure`.
+
+| Site Umami | Seules valeurs autorisées pour `websiteId` |
+| --- | --- |
+| Memebank | `843431ff-54a3-4b20-bcd6-00d495adc690` |
+| Macojaune (par défaut si le champ est absent) | `0b0e019d-fed5-4e0d-aa0b-01c8811b7a53` |
+
+Le serveur envoie le jeton Umami uniquement à `https://analytics.macojaune.com` et refuse les redirections. Les campagnes existantes sans `websiteId` continuent d’utiliser le site Macojaune et conservent leur journal.
+
+Modèle pour Memebank à compléter avec la date fournie par Marvin avant le contrôle à blanc. La valeur de remplacement de `startAt` est volontairement invalide.
 
 ```json
 {
-  "id": "simulation-1",
-  "reason": "Exemple fictif pour valider la configuration",
+  "id": "memebank-vague-1",
+  "reason": "Ouverture de la banque à 25 visiteurs uniques sur l’accueil de Memebank",
   "place": "bank",
-  "hostname": "example.test",
-  "paths": ["/simulation"],
-  "campaign": "simulation",
-  "startAt": "2026-03-01T12:15:00Z"
+  "websiteId": "843431ff-54a3-4b20-bcd6-00d495adc690",
+  "hostname": "memebank.marvinl.com",
+  "paths": ["/"],
+  "startAt": "<date et heure UTC à fournir par Marvin>"
 }
 ```
 
@@ -72,7 +76,9 @@ Les commandes appellent `POST /api/macomisyon/admin/visits`. Le résultat est en
 
 ## Lecture et contrôle
 
-Sur [Umami 3.0.3](https://github.com/umami-software/umami/blob/v3.0.3/src/queries/sql/getWebsiteStats.ts), le serveur lit `GET /api/websites/{id}/stats` avec les [filtres](https://github.com/umami-software/umami/blob/v3.0.3/src/lib/schema.ts) de période, domaine, chemin, requête et type de vue. `visitors` compte les identifiants de session distincts sur toute la période. Les vues brutes (`pageviews`) servent au diagnostic. On ne somme ni les jours, ni les sessions de chemins différents. La déduplication et la [détection des robots](https://github.com/umami-software/umami/blob/v3.0.3/src/app/api/send/route.ts) dépendent de la collecte Umami.
+Sur [Umami 3.0.3](https://github.com/umami-software/umami/blob/v3.0.3/src/queries/sql/getWebsiteStats.ts), le serveur lit `GET /api/websites/{websiteId}/stats` avec les [filtres](https://github.com/umami-software/umami/blob/v3.0.3/src/lib/schema.ts) de période, domaine, chemin et type de vue. `visitors` compte les identifiants de session distincts sur toute la période. Les vues brutes (`pageviews`) servent au diagnostic. On ne somme ni les jours, ni les sessions de chemins différents. La déduplication et la [détection des robots](https://github.com/umami-software/umami/blob/v3.0.3/src/app/api/send/route.ts) dépendent de la collecte Umami.
+
+Sans `campaign`, le serveur omet le filtre `query` et refuse plusieurs chemins pour garantir la déduplication. Si `campaign` est renseigné, la chaîne de requête doit correspondre exactement à `utm_campaign=<valeur>`. Un paramètre supplémentaire comme `fbclid` ou `utm_source` exclut la vue.
 
 Pour deux à cinq chemins, réserver un marqueur de campagne commun à ces seuls chemins. Le total dédupliqué est utilisé uniquement si toutes les vues attribuées au marqueur sur cet hôte correspondent aux chemins autorisés. Une seule vue en dehors de cette liste rend la période incohérente (`inconsistent_paths`). Vérifier alors la diffusion du lien et la liste validée avant toute reconfiguration.
 

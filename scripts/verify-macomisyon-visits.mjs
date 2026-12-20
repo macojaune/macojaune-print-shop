@@ -30,14 +30,18 @@ const progress = async () => (await fetch(origin + '/api/macomisyon/bank')).json
 let server, browser
 try {
   await writeFile(configuration, JSON.stringify({
-    id: 'simulation', place: 'bank', hostname: 'example.test', paths: ['/simulation'],
-    campaign: 'simulated', startAt: '2026-03-01T12:15:00Z', reason: 'Campagne simulée',
+    id: 'simulation', place: 'bank', hostname: 'memebank.marvinl.com', paths: ['/'],
+    websiteId: '843431ff-54a3-4b20-bcd6-00d495adc690', startAt: '2026-03-01T12:15:00Z', reason: 'Campagne simulée',
   }))
   await writeFile(fixture, `
     import { readFile } from 'node:fs/promises'
     const original = globalThis.fetch
     globalThis.fetch = async (input, options) => {
       if (!String(input).startsWith('https://analytics.macojaune.com/')) return original(input, options)
+      const { pathname, searchParams } = new URL(input)
+      if (pathname !== '/api/websites/843431ff-54a3-4b20-bcd6-00d495adc690/stats'
+        || searchParams.get('hostname') !== 'eq.memebank.marvinl.com'
+        || searchParams.get('path') !== 'eq./' || searchParams.has('query')) throw Error('Unexpected filters')
       const value = await readFile(${JSON.stringify(stats)}, 'utf8')
       if (value === 'outage') return new Response('unavailable', { status: 503 })
       return Response.json({ visitors: Number(value), pageviews: 100, visits: 50 })
@@ -66,7 +70,7 @@ try {
   assert.deepEqual(await progress(), { active: true, status: 'ready', curiosity: 24 })
   const html = await (await fetch(url)).text()
   assert.match(html, /24 \/ 25 visites/)
-  assert.doesNotMatch(html, /memebank|simulated-umami|MACOMISYON_ADMIN|example\.test/i)
+  assert.doesNotMatch(html, /memebank|simulated-umami|MACOMISYON_ADMIN|843431ff-54a3-4b20-bcd6-00d495adc690/i)
   console.log('PASS Umami simulé · CLI, garde admin, lecture, 24 sessions pour 100 vues, carnet SSR fermé')
 
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

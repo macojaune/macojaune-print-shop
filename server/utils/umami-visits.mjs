@@ -1,19 +1,34 @@
-// The same public website id as the existing tracker in layouts/default.vue and links.vue.
-// Only this fixed HTTPS origin may receive the server's read-only bearer token.
-const statsUrl = 'https://analytics.macojaune.com/api/websites/0b0e019d-fed5-4e0d-aa0b-01c8811b7a53/stats'
+export const macojauneWebsiteId = '0b0e019d-fed5-4e0d-aa0b-01c8811b7a53'
+const allowedWebsites = new Set([
+  macojauneWebsiteId,
+  '843431ff-54a3-4b20-bcd6-00d495adc690', // Memebank
+])
+
+// Check both admin input and persisted settings before sending a bearer token.
+export function validVisitSource({ websiteId = macojauneWebsiteId, campaign, paths }) {
+  if (!allowedWebsites.has(websiteId) || !Array.isArray(paths)
+    || paths.length < 1 || paths.length > 5 || new Set(paths).size !== paths.length
+    || paths.some(path => typeof path !== 'string' || path.length > 256
+      || (path !== '/' && !/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(path)))) return false
+  // Without a marker the website-wide count could include unrelated pages.
+  return campaign === undefined ? paths.length === 1
+    : typeof campaign === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(campaign)
+}
 
 export class UmamiError extends Error {}
 
 export async function fetchCampaignStats(settings, endAt, token, request = fetch) {
   if (!token) throw new UmamiError('missing_token')
-  const { paths, hostname, campaign, startAt } = settings
+  if (!validVisitSource(settings)) throw new UmamiError('invalid_source')
+  const { websiteId = macojauneWebsiteId, paths, hostname, campaign, startAt } = settings
   const signal = AbortSignal.timeout(4500)
   async function stats(path) {
-    const url = new URL(statsUrl)
+    const url = new URL(`https://analytics.macojaune.com/api/websites/${websiteId}/stats`)
     url.search = new URLSearchParams({
       startAt: String(Date.parse(startAt)), endAt: String(endAt),
-      hostname: 'eq.' + hostname, query: 'eq.utm_campaign=' + campaign,
-      eventType: '1', ...(path ? { path: 'eq.' + path } : {}),
+      hostname: 'eq.' + hostname, eventType: '1',
+      ...(campaign ? { query: 'eq.utm_campaign=' + campaign } : {}),
+      ...(path ? { path: 'eq.' + path } : {}),
     })
     const response = await request(url, {
       headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal,

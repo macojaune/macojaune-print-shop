@@ -14,6 +14,11 @@ const input = {
   id: 'simulation-1', place: 'bank', hostname: 'example.test', paths: ['/simulation'],
   campaign: 'simulated', startAt: '2026-03-01T12:15:00Z', reason: 'Campagne simulée',
 }
+const macojaune = '0b0e019d-fed5-4e0d-aa0b-01c8811b7a53'
+const memebank = {
+  id: 'simulation-memebank', place: 'bank', hostname: 'memebank.marvinl.com', paths: ['/'],
+  websiteId: '843431ff-54a3-4b20-bcd6-00d495adc690', startAt: input.startAt, reason: 'Campagne simulée',
+}
 const now = Date.parse(input.startAt) + 3600000
 const token = 'simulated-token'
 const env = { MACOMISYON_VISITS_ENABLED: 'true', MACOMISYON_UMAMI_TOKEN: token }
@@ -49,6 +54,73 @@ test('simulated Umami v3 request filters views by exact campaign, host, path and
     { visitors: -1, pageviews: 1 }, { visitors: 25, pageviews: 22 }]) {
     await assert.rejects(fetchCampaignStats(input, now, token, async () => Response.json(result)))
   }
+})
+
+test('Memebank homepage counts distinct visitors since launch without a query filter', async t => {
+  const client = await setup(t, false)
+  const configure = dryRun => administerVisits(client, 'test', { action: 'configure', dryRun, input: memebank }, {})
+  const preview = await configure(true)
+  assert.equal(preview.websiteId, memebank.websiteId)
+  assert.equal('campaign' in preview, false)
+  assert.equal(await visitCampaign(client), null)
+  await configure(false)
+  const calls = []
+  const result = await syncVisits(client, { token, now, request: async (url, options) => {
+    calls.push({ origin: url.origin, path: url.pathname, params: Object.fromEntries(url.searchParams), redirect: options.redirect })
+    return simulated(25, 100)()
+  } })
+  assert.deepEqual(calls, [{
+    origin: 'https://analytics.macojaune.com', path: '/api/websites/' + memebank.websiteId + '/stats', redirect: 'error',
+    params: {
+      startAt: String(Date.parse(memebank.startAt)), endAt: String(now),
+      hostname: 'eq.memebank.marvinl.com', path: 'eq./', eventType: '1',
+    },
+  }])
+  assert.deepEqual(visitProgress(result.campaign), { active: true, status: 'ready', curiosity: 25 })
+  assert.deepEqual((await visitJournal(client))[0].metrics.paths, [{ path: '/', visitors: 25, pageviews: 100 }])
+})
+
+test('unknown websites and aliases without a marker fail before sending the token', async t => {
+  const client = await setup(t, false)
+  let calls = 0
+  for (const change of [{ websiteId: null }, { websiteId: '' }, { websiteId: [macojaune] },
+    { websiteId: '00000000-0000-0000-0000-000000000000' }, { websiteId: 'https://example.test' },
+    { paths: ['/', '/other'] }, { paths: ['//'] }, { campaign: null }, { campaign: '' }]) {
+    const invalid = { ...memebank, ...change }
+    await assert.rejects(configureVisits(client, 'test', invalid, false), { statusCode: 400 })
+    await assert.rejects(fetchCampaignStats(invalid, now, token, () => { calls++ }), { message: 'invalid_source' })
+  }
+  assert.throws(() => visitSettings({ ...memebank, origin: 'https://example.test' }), { statusCode: 400 })
+  assert.equal(calls, 0)
+  assert.equal(await visitCampaign(client), null)
+})
+
+test('legacy rows keep the Macojaune site, duplicate detection and journal without rewriting settings', async t => {
+  const client = await setup(t, false)
+  const legacy = JSON.stringify({
+    hostname: input.hostname, campaign: input.campaign, paths: input.paths, startAt: new Date(input.startAt).toISOString(),
+  })
+  await client.execute({
+    sql: 'INSERT INTO visit_campaigns(id,actor,reason,place,settings,created_at) VALUES(?,?,?,?,?,?)',
+    args: [input.id, 'test', input.reason, input.place, legacy, input.startAt],
+  })
+  const state = await administerVisits(client, 'test', { action: 'state', dryRun: false }, {})
+  assert.equal(state.campaign.settings.websiteId, macojaune)
+  const result = await syncVisits(client, { token, now, request: async url => {
+    assert.equal(url.pathname, '/api/websites/' + macojaune + '/stats')
+    assert.equal(url.searchParams.get('query'), 'eq.utm_campaign=simulated')
+    return simulated(17)()
+  } })
+  assert.equal(result.campaign.visitors, 17)
+  const before = await visitJournal(client)
+  assert.equal(before.length, 1)
+  assert.equal((await configureVisits(client, 'test', input, false)).duplicate, true)
+  assert.equal((await configureVisits(client, 'test', { ...input, websiteId: macojaune }, true)).duplicate, true)
+  await assert.rejects(configureVisits(client, 'test', { ...input, websiteId: memebank.websiteId }, false), { statusCode: 409 })
+  await configureVisits(client, 'test', memebank, false)
+  assert.equal((await visitCampaign(client)).visitors, null)
+  assert.deepEqual(await visitJournal(client), before)
+  assert.equal((await client.execute({ sql: 'SELECT settings FROM visit_campaigns WHERE id=?', args: [input.id] })).rows[0].settings, legacy)
 })
 
 test('multiple aliases count sessions only once and reject traffic outside the selected paths', async () => {

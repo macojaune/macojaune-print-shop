@@ -1,40 +1,43 @@
+import { isDeepStrictEqual } from 'node:util'
 import { writeStore } from './macomisyon-store.mjs'
-import { fetchCampaignStats, UmamiError } from './umami-visits.mjs'
+import { fetchCampaignStats, macojauneWebsiteId, UmamiError, validVisitSource } from './umami-visits.mjs'
 
 const cacheMs = 60_000
 const pending = new WeakMap()
 const timestamp = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
 export function visitSettings(input) {
-  const { id, reason, place, hostname, campaign, paths, startAt } = input ?? {}
-  if (!input || Object.keys(input).length !== 7
+  const { id, reason, place, websiteId = macojauneWebsiteId, hostname, campaign, paths, startAt, ...extra } = input ?? {}
+  if (Object.keys(extra).length || !validVisitSource({ websiteId, campaign, paths })
     || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)
     || typeof reason !== 'string' || !reason.trim() || reason.length > 300
     || place !== 'bank'
     || typeof hostname !== 'string' || !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(hostname) || hostname.length > 253
-    || typeof campaign !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(campaign)
-    || !Array.isArray(paths) || paths.length < 1 || paths.length > 5 || new Set(paths).size !== paths.length
-    || paths.some(path => typeof path !== 'string' || path.length > 256 || !/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(path))
     || typeof startAt !== 'string' || !Number.isFinite(Date.parse(startAt))
     || new Date(startAt).toISOString() !== startAt.replace(/(\d\d:\d\d:\d\d)Z$/, '$1.000Z')) {
     throw Object.assign(new Error('Invalid campaign'), { statusCode: 400 })
   }
-  return { hostname, campaign, paths: [...paths].sort(), startAt: new Date(startAt).toISOString() }
+  return { websiteId, hostname, ...(campaign ? { campaign } : {}), paths: [...paths].sort(), startAt: new Date(startAt).toISOString() }
+}
+
+function storedSettings(encoded) {
+  // Campaigns recorded before website selection always queried Macojaune.
+  return { websiteId: macojauneWebsiteId, ...JSON.parse(encoded) }
 }
 
 export async function configureVisits(client, actor, input, dryRun) {
   const settings = visitSettings(input)
   const { id, reason, place } = input
-  const encoded = JSON.stringify(settings)
   const configure = async tx => {
     const prior = (await tx.execute({ sql: 'SELECT * FROM visit_campaigns WHERE id=?', args: [id] })).rows[0]
-    if (prior && (prior.actor !== actor || prior.reason !== reason || prior.place !== place || prior.settings !== encoded)) {
+    if (prior && (prior.actor !== actor || prior.reason !== reason || prior.place !== place
+      || !isDeepStrictEqual(storedSettings(prior.settings), settings))) {
       throw Object.assign(new Error('Campaign identifier already used'), { statusCode: 409 })
     }
     if (!prior && !dryRun) {
       await tx.execute({
         sql: `INSERT INTO visit_campaigns(id,actor,reason,place,settings,created_at) VALUES(?,?,?,?,?,${timestamp})`,
-        args: [id, actor, reason, place, encoded],
+        args: [id, actor, reason, place, JSON.stringify(settings)],
       })
     }
     return { dryRun, duplicate: !!prior, id, place, ...settings }
@@ -47,7 +50,7 @@ export async function visitCampaign(client, place = 'bank') {
     sql: 'SELECT * FROM visit_campaigns WHERE place = ? ORDER BY rowid DESC LIMIT 1', args: [place],
   })
   const row = result.rows[0]
-  return row ? { ...row, settings: JSON.parse(row.settings) } : null
+  return row ? { ...row, settings: storedSettings(row.settings) } : null
 }
 
 export async function visitJournal(client) {
