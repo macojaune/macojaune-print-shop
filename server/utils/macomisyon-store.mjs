@@ -1,6 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { depotGoals, depotRequires } from '../../app/lib/macomisyon/depot/campaign.mjs'
 
-const missions = ['inscrits', 'boutiques', 'retours']
+const missions = Object.keys(depotGoals)
 const qloTypes = new Map([
   ['user.registered', 'inscrits'],
   ['shop.created', 'boutiques'],
@@ -99,12 +100,15 @@ export async function acceptEvent(client, event, hash) {
       return { duplicate: true, projected: prior.mission !== null }
     }
 
-    const campaign = (await tx.execute('SELECT started_at FROM depot_q_campaign')).rows[0]
+    const campaign = (await tx.execute(`SELECT started_at, ${nowSql} AS received_at FROM depot_q_campaign`)).rows[0]
     const mappedMission = source === 'quilivreou' ? qloTypes.get(type) : null
     let decision = 'projected'
     if (!mappedMission) decision = 'journal_only'
     else if (!campaign) decision = 'inactive'
     else if (occurredAt < campaign.started_at) decision = 'before_activation'
+    // A sender clock ahead of ours must not unlock a scheduled campaign early.
+    // Leave the identifier available for the sender's retry after launch.
+    else if (campaign.received_at < campaign.started_at) throw new Error('Campaign not started')
     const mission = decision === 'projected' ? mappedMission : null
 
     await tx.execute({
@@ -158,16 +162,33 @@ function rules(input) {
   return { goals, requires }
 }
 
+function campaignStart(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)
+    || !Number.isFinite(Date.parse(value))
+    || new Date(value).toISOString() !== value.replace(/(\d\d:\d\d:\d\d)Z$/, '$1.000Z')) {
+    throw new Error('Invalid campaign startAt')
+  }
+  return new Date(value).toISOString()
+}
+
 function officeInput(action, input) {
   for (const key of ['id', 'actor', 'reason']) {
     if (typeof input[key] !== 'string' || !input[key].trim() || input[key].length > 300) {
       throw new Error(`Missing or invalid operation ${key}`)
     }
   }
-  if (action === 'activate') return {
-    ...rules(input),
-    baseline: missionMap(input.baseline, value => integer(value, 0, 'baseline')),
+  if (action === 'activate') {
+    if (Object.keys(input).some(key => !['id', 'actor', 'reason', 'goals', 'requires', 'baseline', 'startAt'].includes(key))) {
+      throw new Error('Unknown activation setting')
+    }
+    return {
+      ...(input.goals === undefined && input.requires === undefined
+        ? { goals: depotGoals, requires: depotRequires } : rules(input)),
+      baseline: missionMap(input.baseline, value => integer(value, 0, 'baseline')),
+      ...(input.startAt === undefined ? {} : { startAt: campaignStart(input.startAt) }),
+    }
   }
+  if (input.startAt !== undefined) throw new Error('Campaign startAt is immutable')
   if (action === 'configure') return rules(input)
   if (action === 'correct') {
     if (!missions.includes(input.mission) || !input.delta) throw new Error('Invalid correction')
@@ -193,7 +214,10 @@ export async function administerDepot(client, action, input, { dryRun = false } 
     const campaign = (await tx.execute('SELECT * FROM depot_q_campaign')).rows[0]
     if (action === 'activate') {
       if (campaign) throw new Error('Campaign already activated')
-      await tx.execute(`INSERT INTO depot_q_campaign(id, started_at) VALUES (1, ${nowSql})`)
+      await tx.execute({
+        sql: `INSERT INTO depot_q_campaign(id, started_at) VALUES (1, COALESCE(?, ${nowSql}))`,
+        args: [parameters.startAt ?? null],
+      })
       for (const id of missions) {
         await tx.execute({
           sql: 'INSERT INTO depot_q_missions(id,baseline,goal,requires) VALUES(?,?,?,?)',

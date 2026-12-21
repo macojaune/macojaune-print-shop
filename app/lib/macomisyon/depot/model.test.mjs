@@ -2,6 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, deriveWorldState, missionsFor, statusFor, STORAGE_KEY } from './model.js';
 
+test('a fresh demo starts at zero with the campaign goals and unlock order', () => {
+  const state = createStore({ storage: null }).getState();
+  assert.deepEqual(missionsFor(state).filter(m => m.role === 'main').map(m => [m.id, state.counts[m.id], m.goal, m.requires]), [
+    ['inscrits', 0, 10, null], ['boutiques', 0, 3, 'inscrits'], ['retours', 0, 5, 'boutiques'],
+  ]);
+});
+
 test('new sites do not also increment the separate review counter', () => {
   const store = createStore({ storage: null });
   store.contribute('boutiques', 'shop-1');
@@ -16,10 +23,12 @@ test('locked progress is retained and validates when its dependency is completed
   store.preset('ahead');
   assert.equal(statusFor('retours', store.getState()), 'blocked');
   assert.equal(store.getState().counts.retours, 5);
-  for (let i = 0; i < 3; i++) store.contribute('boutiques', `site-${i}`);
-  assert.equal(statusFor('retours', store.getState()), 'completed');
+  store.contribute('boutiques', 'third-shop');
+  assert.equal(statusFor('boutiques', store.getState()), 'blocked');
+  assert.equal(statusFor('retours', store.getState()), 'blocked');
   assert.equal(store.getState().repaired, false);
   for (let i = 0; i < 6; i++) store.contribute('inscrits', `user-${i}`);
+  assert.equal(statusFor('retours', store.getState()), 'completed');
   assert.equal(store.getState().repaired, true);
   assert.equal(store.getState().counts.bonus, 0);
 });
@@ -30,7 +39,7 @@ test('reaching registrations alone never repairs the Fenwick; completed targets 
   assert.equal(store.getState().repaired, false);
   store.preset('repaired');
   assert.equal(store.contribute('boutiques', 'extra-shop').ok, true);
-  assert.equal(store.getState().counts.boutiques, 6);
+  assert.equal(store.getState().counts.boutiques, 4);
   assert.equal(store.getState().repaired, true);
 });
 
@@ -56,7 +65,7 @@ test('saved progress and event deduplication survive a reload; unsubscribed cons
   assert.ok(records.has(STORAGE_KEY));
   const restored = createStore({ storage });
   assert.equal(restored.getState().repaired, true);
-  assert.equal(restored.getState().counts.boutiques, 6);
+  assert.equal(restored.getState().counts.boutiques, 4);
   assert.equal(restored.contribute('boutiques', 'extra-shop').reason, 'duplicate');
 });
 
