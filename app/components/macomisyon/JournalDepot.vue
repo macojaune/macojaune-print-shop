@@ -4,6 +4,7 @@ import { completedMainCount, missionsFor } from '~/lib/macomisyon/depot/model.js
 import { depotMissionDetails, depotProject, depotSituation } from '~/lib/macomisyon/depot/interior.js'
 import JournalProject from './JournalProject.vue'
 
+const project = { ...depotProject, url: useRuntimeConfig().public.quilivreouOrigin }
 const props = defineProps({
   state: { type: Object, default: null },
   demo: Boolean,
@@ -17,7 +18,7 @@ const missions = computed(() => available.value
 
 <template>
   <JournalProject
-    :project="depotProject"
+    :project="project"
     :heading="available ? depotSituation(state) : 'Progression indisponible'"
     :situation="available ? demo ? 'Démonstration · compteurs simulés' : 'Progression collective' : ''"
     :completed="available ? completedMainCount(state) : null"

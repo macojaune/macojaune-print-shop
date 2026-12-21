@@ -163,14 +163,14 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
     </div>
 
     <footer class="depot-dock">
-      <div class="depot-status"><div><h2>{{ bankProject.heading }}</h2><p>{{ situation }}</p></div><span class="depot-repair-count" :aria-label="completedCount + ' étapes accomplies sur 3'"><b>{{ completedCount }}</b><span>/ 3</span></span></div>
+      <div class="depot-status"><div><h2>{{ bankProject.heading }}</h2><p><strong>Étapes simulées</strong> · {{ situation }}</p></div><span class="depot-repair-count" :aria-label="completedCount + ' étapes accomplies sur 3'"><b>{{ completedCount }}</b><span>/ 3</span></span></div>
       <div class="depot-dock-actions"><button id="bank-missions" ref="inventoryButton" type="button" class="depot-action" @click="openPanel('inventory')"><GameIcon name="tape" />Les Komisyon<GameIcon name="arrow" /></button><button type="button" class="depot-project-button" @click="choose('project')"><GameIcon name="bank" />Le projet</button></div>
     </footer>
 
     <Transition name="depot-panel">
       <section v-if="panel" class="depot-panel" aria-labelledby="bank-panel-title">
         <header class="depot-panel-bar"><span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : 'Komisyon · Étape ' + current?.number }}</span><button type="button" aria-label="Fermer le panneau" @click="closePanel"><GameIcon name="close" /></button></header>
-        <div class="depot-panel-content">
+        <div :key="panel === 'mission' ? selected : panel" class="depot-panel-content">
           <template v-if="panel === 'project'">
             <h2 id="bank-panel-title" ref="panelHeading" tabindex="-1">{{ bankProject.title }}</h2><p class="depot-lead">{{ bankProject.lead }}</p><p>{{ bankProject.description }}</p>
             <div class="depot-project-story"><GameIcon name="tape" :size="50" /><p>{{ bankProject.story }}</p></div>
@@ -227,5 +227,8 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
   .meme-bank.has-panel .depot-scene-tools button { border-bottom: 0; border-right: 1px solid #506657; }
   .meme-bank.has-panel .depot-scene-tools button:last-child { border-right: 0; }
   .bank-admissions { gap: 8px; }
+  .meme-bank .depot-status h2 { font-size: clamp(20px, 6.25vw, 25px); }
+  .bank-labels .world-label { width: 44px; padding: 0; justify-content: center; }
+  .bank-labels .label-name, .bank-labels .world-label > svg { display: none; }
 }
 </style>

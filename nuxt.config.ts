@@ -66,6 +66,7 @@ export default defineNuxtConfig({
       serverURL: '',
       mediaBaseUrl: process.env.NUXT_PUBLIC_MEDIA_BASE_URL || process.env.R2_PUBLIC_BASE_URL || assetBaseUrl,
       siteUrl,
+      quilivreouOrigin: 'https://quilivreou.marvinl.com',
       assetBaseUrl,
       // Shows the Maco'misyon simulation panel. Enabled on DEV only, never in production.
       macomisyonDevTools: false,

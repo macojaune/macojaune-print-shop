@@ -6,7 +6,7 @@ Seuls le domaine `memebank.marvinl.com` et le chemin exact `/` comptent, quelle 
 
 ## Avant activation
 
-1. **La PROD de Memebank n’envoie pas encore de visites à Umami.** Attendre le déploiement du suivi côté Memebank et vérifier qu’une visite apparaît sous le bon site, domaine et chemin. Le compteur ne peut pas récupérer les visites jamais collectées.
+1. Vérifier que la collecte de Memebank en PROD fonctionne et qu’une visite apparaît sous le bon site, domaine et chemin. Le compteur ne peut pas récupérer les visites jamais collectées.
 2. Vérifier les droits de lecture du jeton sur le site Memebank, le filtrage des robots connus (`DISABLE_BOT_CHECK` absent ou vide) et la conservation des données sur toute la période.
 3. Obtenir de Marvin la date et l’heure de lancement en UTC (`YYYY-MM-DDTHH:mm:ss.sssZ`). Le serveur attend `startAt` avant d’interroger Umami.
 4. Garder la synchronisation désactivée pendant la validation de la configuration à blanc. Aucune campagne n’est installée par défaut. Après validation, enregistrer la campagne, activer la synchronisation sur l’environnement visé et contrôler le journal.

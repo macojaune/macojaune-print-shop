@@ -73,11 +73,17 @@ La page porte `noindex` et affiche son statut de démonstration. Cela ne constit
 
 ## Recevoir les événements du Dépôt Q
 
+Régler `NUXT_PUBLIC_QUILIVREOU_ORIGIN` sur l’origine publique de l’application qui envoie les événements de la campagne. Vérifier le lien « Ouvrir QuiLivreOù » dans le dépôt et dans le carnet avant l’annonce. Le domaine historique reste la valeur par défaut.
+
 Le point d’entrée `POST /api/macomisyon/events/quilivreou` vérifie le HMAC du corps brut avec la clé serveur dédiée `MACOMISYON_QUILIVREOU_SECRET`. QuiLivreOù utilise la même valeur dans `QLO_EVENTS_WEBHOOK_SECRET` et l’URL HTTPS du point d’entrée dans `QLO_EVENTS_WEBHOOK_URL`. Le format v1 et les fonctions de vérification proviennent du SDK QuiLivreOù. Une nouvelle source nécessite sa propre clé et un adaptateur explicite.
 
 Configurer `MACOMISYON_DB_URL` pour la base dédiée, avec `MACOMISYON_DB_AUTH_TOKEN` pour une base distante qui le demande. Avec SQLite, monter le répertoire sur un volume persistant. L’API initialise ses tables dans cette base. Le journal conserve la clé (source, id), le SHA-256 du corps, les dates et la décision de projection. Un doublon identique reçoit 200, une collision 409 et une signature invalide 401. La projection et la réception forment une seule transaction. La route de lecture `GET /api/macomisyon/depot-q` expose uniquement la progression collective.
 
-L’opérateur lance `node scripts/macomisyon-depot.mjs init`, puis `node scripts/macomisyon-depot.mjs activate activation.json` avec les variables de la base dédiée. L’identifiant d’opération protège les relances. Cet exemple fixe les quotas d’une campagne de recette DEV. Les seuils envisagés pour l’ouverture et leur ordre de présentation figurent dans la [proposition MAR-389](macomisyon/depot-q-activation.md).
+Avec les variables de la base dédiée, lancer `node scripts/macomisyon-depot.mjs init` pour initialiser les tables. Les commandes `init`, `state` et `journal` ne prennent aucun argument.
+
+Pour `activate`, `configure`, `correct` et `reveal`, passer le fichier JSON puis, pour une répétition, `--dry-run` en dernier. Par exemple, `node scripts/macomisyon-depot.mjs activate activation.json --dry-run` exécute les contrôles et les écritures dans une transaction, renvoie l’état prévisionnel dans `state` et annule la transaction. Ni l’heure d’activation ni l’identifiant d’opération ne sont réservés. La CLI renvoie du JSON sur la sortie standard ou une erreur JSON sur la sortie d’erreur avec un code de sortie non nul.
+
+À l’ouverture, lancer `node scripts/macomisyon-depot.mjs activate activation.json` sur la base visée. Une relance à l’identique renvoie `duplicate: true` sans répéter l’écriture. Cet exemple fixe les quotas d’une campagne de recette DEV. Les seuils de lancement et leur ordre de présentation figurent dans le [cadrage MAR-389](macomisyon/depot-q-activation.md).
 
 ```json
 {

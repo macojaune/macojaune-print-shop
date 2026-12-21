@@ -5,6 +5,7 @@ import { depotMissionDetails, depotProject, depotSituation } from '~/lib/macomis
 import { createWorld } from '~/lib/macomisyon/depot/world.js'
 import { registerDevSections } from '~/lib/macomisyon/dev-tools.js'
 
+const { quilivreouOrigin } = useRuntimeConfig().public
 const props = defineProps({
   paused: { type: Boolean, default: false },
   sharedState: { type: Object, default: null },
@@ -85,6 +86,7 @@ function closePanel() {
   selected.value = null
   world?.setState(deriveWorldState(state.value))
   if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
+  else inventoryButton.value?.focus({ preventScroll: true })
 }
 
 async function choose(id) {
@@ -192,6 +194,7 @@ onBeforeUnmount(() => {
         <div>
           <h2>{{ depotSituation(state) }}</h2>
           <p v-if="stale" role="status">Actualisation indisponible. Dernière progression connue affichée.</p>
+          <p v-else-if="!state.active">Démonstration · compteurs simulés</p>
           <p v-else>{{ state.repaired ? 'Les colis partent. La suite reste à écrire.' : 'Trois Komisyon pour relancer les expéditions.' }}</p>
         </div>
         <span class="depot-repair-count" :aria-label="`${completedCount} Komisyon principales accomplies sur 3`"><b>{{ completedCount }}</b><span>/ 3</span></span>
@@ -208,13 +211,13 @@ onBeforeUnmount(() => {
           <span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : locked ? 'Indice découvert' : 'Komisyon' }}</span>
           <button type="button" aria-label="Fermer le panneau" @click="closePanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.close" /></svg></button>
         </header>
-        <div class="depot-panel-content">
+        <div :key="panel === 'mission' ? selected : panel" class="depot-panel-content">
           <template v-if="panel === 'project'">
             <h2 id="depot-panel-title" ref="panelHeading" tabindex="-1">{{ depotProject.title }}</h2>
             <p class="depot-lead">{{ depotProject.lead }}</p>
             <p>{{ depotProject.description }}</p>
             <div class="depot-project-story"><span aria-hidden="true">Q</span><p>{{ depotProject.story }}</p></div>
-            <a class="depot-action" :href="depotProject.url" target="_blank" rel="noopener noreferrer">{{ depotProject.action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.arrow" /></svg></a>
+            <a v-if="quilivreouOrigin" class="depot-action" :href="quilivreouOrigin" target="_blank" rel="noopener noreferrer">{{ depotProject.action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.arrow" /></svg></a>
             <button type="button" class="depot-text-button" @click="openPanel('inventory')">Voir les Komisyon du dépôt</button>
           </template>
 

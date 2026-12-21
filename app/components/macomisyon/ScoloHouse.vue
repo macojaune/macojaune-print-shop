@@ -71,7 +71,7 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
         <span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : 'Komisyon · ' + current.subtitle }}</span>
         <button type="button" aria-label="Fermer le panneau" @click="close"><GameIcon name="close" /></button>
       </header>
-      <div class="depot-panel-content">
+      <div :key="panel === 'mission' ? selected : panel" class="depot-panel-content">
         <template v-if="panel === 'inventory'">
           <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ scoloProject.objective }}</h2>
           <p>{{ scoloProject.rules }}</p>
