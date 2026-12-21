@@ -1,3 +1,5 @@
+import { depotGoals, depotRequires } from './campaign.mjs';
+
 // This local demonstration never writes to QuiLivreOù or awards real Zikak.
 export const STORAGE_KEY = 'macomisyon-nuxt-depot-demo-v1';
 
@@ -5,21 +7,21 @@ export const missions = Object.freeze([
   Object.freeze({
     id: 'inscrits', code: '01', title: 'Les premiers inscrits', short: 'Inscriptions', icon: 'people',
     description: 'Des personnes rejoignent QuiLivreOù pour partager leurs expériences de livraison.',
-    goal: 10, unit: 'inscriptions', requires: null, role: 'main',
+    goal: depotGoals.inscrits, unit: 'inscriptions', requires: depotRequires.inscrits, role: 'main',
     effect: 'Les postes de travail se rallument. Le dépôt retrouve son équipe.',
     action: 'Simuler une inscription', hint: 'Le dépôt attend son équipe.',
   }),
   Object.freeze({
     id: 'boutiques', code: '02', title: 'De nouvelles boutiques', short: 'Boutiques', icon: 'crate',
     description: 'Ajouter un site e-commerce absent du catalogue avec sa première expérience personnelle. La base existante ne compte pas.',
-    goal: 5, unit: 'nouveaux sites', requires: null, role: 'main',
+    goal: depotGoals.boutiques, unit: 'nouveaux sites', requires: depotRequires.boutiques, role: 'main',
     effect: 'Le quai se prépare. De nouvelles adresses rejoignent le catalogue.',
-    action: 'Simuler un nouveau site', hint: 'De nouvelles adresses sont attendues au quai.',
+    action: 'Simuler un nouveau site', hint: 'Le quai attend que l’équipe soit au complet.',
   }),
   Object.freeze({
     id: 'retours', code: '03', title: 'De nouveaux avis', short: 'Avis', icon: 'chat',
     description: 'Raconter une commande sur un site déjà présent. Le premier avis joint à un nouveau site est compté avec ce site, jamais une deuxième fois ici.',
-    goal: 5, unit: 'nouveaux avis', requires: 'boutiques', role: 'main',
+    goal: depotGoals.retours, unit: 'nouveaux avis', requires: depotRequires.retours, role: 'main',
     effect: 'Les colis sont triés et rassemblés. Chaque expérience précise ce qui arrive vraiment à destination.',
     action: 'Simuler un nouvel avis', hint: 'Les colis attendent des nouvelles de leur voyage. Le quai doit être prêt pour valider cette étape.',
   }),
@@ -37,7 +39,7 @@ const mainMissions = missions.filter(mission => mission.role === 'main');
 const clone = value => JSON.parse(JSON.stringify(value));
 
 export function initialState() {
-  return { schema: 1, counts: { inscrits: 2, boutiques: 0, retours: 0, bonus: 0 }, completed: [], repaired: false, seenEvents: [] };
+  return { schema: 1, counts: { inscrits: 0, boutiques: 0, retours: 0, bonus: 0 }, completed: [], repaired: false, seenEvents: [] };
 }
 
 function resolve(state) {
@@ -125,9 +127,9 @@ export function createStore({ storage = browserStorage() } = {}) {
       const next = initialState();
       switch (name) {
         case 'start': break;
-        case 'progress': Object.assign(next.counts, { inscrits: 10, boutiques: 3, retours: 2 }); break;
-        case 'ahead': Object.assign(next.counts, { inscrits: 4, boutiques: 2, retours: 5 }); break;
-        case 'repaired': Object.assign(next.counts, { inscrits: 10, boutiques: 5, retours: 5 }); break;
+        case 'progress': Object.assign(next.counts, { inscrits: depotGoals.inscrits, boutiques: 2, retours: 2 }); break;
+        case 'ahead': Object.assign(next.counts, { inscrits: 4, boutiques: 2, retours: depotGoals.retours }); break;
+        case 'repaired': Object.assign(next.counts, depotGoals); break;
         case 'beyond': Object.assign(next.counts, { inscrits: 18, boutiques: 12, retours: 8, bonus: 3 }); break;
         default: return result(false, 'unknown-preset');
       }

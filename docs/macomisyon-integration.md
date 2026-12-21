@@ -67,13 +67,11 @@ Le rendu Three.js reçoit un état. Les règles de contribution restent dans le 
 
 Les positions des projets et les volumes de Jarry sont simplifiés. Le rond-point de référence est celui indiqué par Marvin, à `16.2548421057647, -61.57080966792664`. La carte ne sert pas au guidage géographique.
 
-Les objectifs, la dépendance entre les boutiques et les avis, ainsi que le bonus sont des valeurs de démonstration. Les trois compteurs principaux sont les inscriptions, les nouveaux sites et les nouveaux avis. La création d'un site avec sa première expérience n'incrémente pas aussi le compteur des avis. Une mission verrouillée garde ses contributions ; elle se valide quand son prérequis est rempli. Le Fenwick ne repart qu'après les trois missions principales. Les dépassements restent visibles.
-
-La page porte `noindex` et affiche son statut de démonstration. Cela ne constitue pas une protection d'accès : elle ne contient aucune donnée privée. Elle n'est pas encore ajoutée à la navigation publique du site.
+Les trois compteurs du Dépôt Q suivent les inscriptions, les nouvelles boutiques et les nouveaux avis. La première expérience jointe à une boutique compte uniquement pour la création de cette boutique. En l’absence de campagne, une démonstration locale signalée comme telle ajoute une mission bonus. Une campagne configurée utilise exclusivement les compteurs du serveur.
 
 ## Recevoir les événements du Dépôt Q
 
-Régler `NUXT_PUBLIC_QUILIVREOU_ORIGIN` sur l’origine publique de l’application qui envoie les événements de la campagne. Vérifier le lien « Ouvrir QuiLivreOù » dans le dépôt et dans le carnet avant l’annonce. Le domaine historique reste la valeur par défaut.
+La fiche 3D et le carnet lisent la même variable publique `NUXT_PUBLIC_QUILIVREOU_ORIGIN` à l’exécution. La valeur par défaut est `https://quilivreou.fr` pour la PROD. Régler `https://quilivreou.marvinl.com` sur DEV. Vérifier les deux liens « Ouvrir QuiLivreOù » avec `node scripts/verify-macomisyon-journal.mjs`, en fournissant au test `DEMO_URL` pour la carte à contrôler et la valeur attendue de `NUXT_PUBLIC_QUILIVREOU_ORIGIN` pour cet environnement.
 
 Le point d’entrée `POST /api/macomisyon/events/quilivreou` vérifie le HMAC du corps brut avec la clé serveur dédiée `MACOMISYON_QUILIVREOU_SECRET`. QuiLivreOù utilise la même valeur dans `QLO_EVENTS_WEBHOOK_SECRET` et l’URL HTTPS du point d’entrée dans `QLO_EVENTS_WEBHOOK_URL`. Le format v1 et les fonctions de vérification proviennent du SDK QuiLivreOù. Une nouvelle source nécessite sa propre clé et un adaptateur explicite.
 
@@ -83,24 +81,31 @@ Avec les variables de la base dédiée, lancer `node scripts/macomisyon-depot.mj
 
 Pour `activate`, `configure`, `correct` et `reveal`, passer le fichier JSON puis, pour une répétition, `--dry-run` en dernier. Par exemple, `node scripts/macomisyon-depot.mjs activate activation.json --dry-run` exécute les contrôles et les écritures dans une transaction, renvoie l’état prévisionnel dans `state` et annule la transaction. Ni l’heure d’activation ni l’identifiant d’opération ne sont réservés. La CLI renvoie du JSON sur la sortie standard ou une erreur JSON sur la sortie d’erreur avec un code de sortie non nul.
 
-À l’ouverture, lancer `node scripts/macomisyon-depot.mjs activate activation.json` sur la base visée. Une relance à l’identique renvoie `duplicate: true` sans répéter l’écriture. Cet exemple fixe les quotas d’une campagne de recette DEV. Les seuils de lancement et leur ordre de présentation figurent dans le [cadrage MAR-389](macomisyon/depot-q-activation.md).
+### Lancement du Dépôt Q
+
+1. Confirmer l’heure UTC et inventorier les effectifs réels de QuiLivreOù. Les nombres de `baseline` ci-dessous sont fictifs. Ils servent au suivi et ne donnent aucun point. Remplacer également la date avant utilisation.
+2. Préparer `activation.json` avec le champ `startAt`. Le format UTC est `YYYY-MM-DDTHH:mm:ss.sssZ`. Les secondes entières se normalisent en `.000Z`. Sans ce champ, la base prend l’heure de la transaction pour préserver les activations existantes.
+3. Vérifier `node scripts/macomisyon-depot.mjs activate activation.json --dry-run`, puis enregistrer une seule fois sans `--dry-run`. L’ordre de validation est celui du [cadrage du Dépôt Q](macomisyon/depot-q-activation.md). Sans surcharge, les objectifs sont 10 inscrits, 3 boutiques et 5 avis. Pour des quotas particuliers, fournir ensemble `goals` et `requires`.
+4. Lire `node scripts/macomisyon-depot.mjs state` et reporter son `startAt` exact dans `QLO_EVENTS_ACTIVATED_AT` chez QuiLivreOù. Une relance à l’identique renvoie `duplicate: true`. La date reste fixe. Ne démarrer l’envoi signé qu’après enregistrement et vérification de la campagne.
+
+Exemple de données fictives pour une répétition sur base jetable
 
 ```json
 {
-  "id": "recette-qlo-dev-activation",
-  "actor": "recette-dev",
-  "reason": "Validation du Dépôt Q sur DEV",
-  "baseline": { "inscrits": 0, "boutiques": 0, "retours": 0 },
-  "goals": { "inscrits": 1, "boutiques": 1, "retours": 1 },
-  "requires": { "inscrits": null, "boutiques": null, "retours": "boutiques" }
+  "id": "test-depot-q",
+  "actor": "recette",
+  "reason": "Répétition sur base jetable",
+  "startAt": "2026-01-01T04:00:00.000Z",
+  "baseline": { "inscrits": 17, "boutiques": 34, "retours": 39 }
 }
 ```
 
-Renseigner la baseline avec les effectifs observés à l’ouverture. Les compteurs de nouvelles contributions démarrent à zéro. La date d’activation est fixée par la base. Les faits antérieurs restent consultables sans faire avancer les missions. `state` affiche l’état et `journal` les 100 dernières décisions. Les commandes `configure`, `correct` et `reveal` prennent un fichier JSON avec `id`, `actor` et `reason`. Ajouter `goals` et `requires` pour changer les règles, ou `mission` et `delta` pour une correction. Une révélation éditoriale exige un dépôt réparé.
+Dès l’enregistrement, les trois compteurs collectifs sont visibles à zéro. Un événement compte si son `occurredAt` atteint ou dépasse `startAt`, même reçu en retard. Avant cette borne, les événements antérieurs sont journalisés sans crédit. Un émetteur en avance qui transmet un événement daté du lancement avant l’heure reçoit un 503 et pourra réessayer. Une contribution reçue avant l’enregistrement de la campagne reste inactive au rejeu. Aucun historique n’est importé.
+
+`journal` montre les 100 dernières décisions. Les commandes `configure`, `correct` et `reveal` prennent un fichier JSON avec `id`, `actor` et `reason`. Ajouter `goals` et `requires` pour changer les règles, ou `mission` et `delta` pour une correction. Une révélation éditoriale exige un dépôt réparé.
 
 ## Prochaine livraison
 
-- Définir les premiers quotas réels avec Marvin et le point de départ des compteurs.
 - Construire le tableau de commande pour changer missions, dépendances et contenus sans redéploiement.
 - Préparer les notifications et contenus avant d'activer leurs déclencheurs.
 - Raccorder Zikak avec simulation et attribution volontaire des règles rétroactives.

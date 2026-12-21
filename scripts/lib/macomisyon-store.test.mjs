@@ -170,3 +170,93 @@ test('depot CLI rejects unsupported arguments before opening SQLite', async t =>
   }
   assert.deepEqual(await readdir(dir), ['activation.json'])
 })
+
+const launch = { id: 'launch', actor: 'QA', reason: 'Opening', baseline: activation.baseline }
+
+test('depot CLI schedules a future launch once and persists the normalized UTC boundary only on commit', async t => {
+  const { db, dir, url } = await setup(t)
+  const file = join(dir, 'launch.json')
+  const startAt = '2099-12-31T12:00:00Z'
+  const started = async () => (await db.execute('SELECT started_at FROM depot_q_campaign')).rows.map(row => row.started_at)
+  const run = (...flags) => runCli(url, 'activate', file, ...flags)
+  await writeFile(file, JSON.stringify({ ...launch, startAt }))
+  assert.equal(run('--dry-run').status, 0)
+  assert.deepEqual(await started(), [])
+  assert.equal((await db.execute('SELECT * FROM depot_q_operations')).rows.length, 0)
+  assert.equal(run().status, 0)
+  assert.deepEqual(await started(), ['2099-12-31T12:00:00.000Z'])
+  assert.equal(JSON.parse(runCli(url, 'state').stdout).startAt, '2099-12-31T12:00:00.000Z')
+  assert.equal(JSON.parse(run().stdout).duplicate, true)
+  const early = { ...event('early', 'shop.created'), occurredAt: '2099-12-31T11:59:59.999Z' }
+  assert.equal((await acceptEvent(db, early, 'early')).projected, false)
+  const skew = { ...early, id: 'skew', occurredAt: '2099-12-31T12:00:00.000Z' }
+  await assert.rejects(acceptEvent(db, skew, 'skew'), /Campaign not started/)
+  assert.equal((await db.execute("SELECT id FROM depot_q_inbox WHERE id='skew'")).rows.length, 0)
+  assert.equal((await readState(db)).counts.boutiques, 0)
+  await writeFile(file, JSON.stringify({ ...launch, startAt: '2099-12-31T12:00:00.001Z' }))
+  assert.equal(run('--dry-run').status, 1)
+  assert.equal(run().status, 1)
+  assert.deepEqual(await started(), ['2099-12-31T12:00:00.000Z'])
+  assert.equal((await db.execute('SELECT * FROM depot_q_operations')).rows.length, 1)
+})
+
+test('depot rejects malformed UTC starts and partial rules, and keeps explicit legacy rules without a start', async t => {
+  const { db } = await setup(t)
+  for (const startAt of [
+    null, '', 0, 'not-a-date', '2026-02-30T12:00:00Z', '2026-12-31', '2026-12-31T12:00:00',
+    '2026-12-31T12:00:00+00:00', '2026-12-31T12:00:00.1Z', '2026-12-31T12:00:00.1234Z',
+  ]) {
+    await assert.rejects(administerDepot(db, 'activate', { ...activation, startAt }), String(startAt))
+  }
+  await assert.rejects(administerDepot(db, 'activate', { ...launch, goals: activation.goals }))
+  await assert.rejects(administerDepot(db, 'activate', { ...launch, requires: activation.requires }))
+  await assert.rejects(administerDepot(db, 'activate', { ...launch, startedAt: '2099-01-01T00:00:00Z' }))
+  assert.deepEqual(await readState(db), { active: false })
+  const now = async () => (await db.execute("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now') AS instant")).rows[0].instant
+  const before = await now()
+  await administerDepot(db, 'activate', activation)
+  const start = (await db.execute('SELECT started_at FROM depot_q_campaign')).rows[0].started_at
+  assert.ok(before <= start && start <= await now())
+  const state = await readState(db)
+  assert.deepEqual(state.goals, activation.goals)
+  assert.deepEqual(state.requires, activation.requires)
+})
+
+test('depot counts each type from the exact start and unlocks default goals in order despite late receipts', async t => {
+  const { db } = await setup(t)
+  const startAt = '2026-01-01T04:00:00.123Z'
+  await administerDepot(db, 'activate', { ...launch, startAt })
+  await assert.rejects(administerDepot(db, 'configure', { ...activation, startAt }), /immutable/)
+  assert.equal((await db.execute('SELECT started_at FROM depot_q_campaign')).rows[0].started_at, startAt)
+  const initial = await readState(db)
+  assert.deepEqual(initial.goals, { inscrits: 10, boutiques: 3, retours: 5 })
+  assert.deepEqual(initial.requires, { inscrits: null, boutiques: 'inscrits', retours: 'boutiques' })
+  assert.deepEqual(initial.counts, { inscrits: 0, boutiques: 0, retours: 0 })
+
+  const receive = (type, ms) => {
+    const id = type + ':' + ms
+    const occurredAt = new Date(Date.parse(startAt) + ms).toISOString()
+    return acceptEvent(db, { ...event(id, type), occurredAt }, id)
+  }
+  for (const type of ['review.created', 'shop.created', 'user.registered']) {
+    assert.equal((await receive(type, -1)).projected, false)
+    assert.equal((await receive(type, 0)).projected, true)
+    assert.equal((await receive(type, 0)).duplicate, true)
+  }
+  assert.deepEqual((await readState(db)).counts, { inscrits: 1, boutiques: 1, retours: 1 })
+  for (let ms = 4; ms > 0; ms--) await receive('review.created', ms)
+  await receive('shop.created', 1)
+  for (let ms = 8; ms > 0; ms--) await receive('user.registered', ms)
+  const locked = await readState(db)
+  assert.deepEqual(locked.counts, { inscrits: 9, boutiques: 2, retours: 5 })
+  assert.deepEqual(locked.completed, [])
+  await receive('user.registered', 9)
+  const team = await readState(db)
+  assert.deepEqual(team.completed, ['inscrits'])
+  assert.equal(team.repaired, false)
+  await receive('shop.created', 2)
+  const repaired = await readState(db)
+  assert.deepEqual(repaired.counts, { inscrits: 10, boutiques: 3, retours: 5 })
+  assert.deepEqual(repaired.completed, ['inscrits', 'boutiques', 'retours'])
+  assert.equal(repaired.repaired, true)
+})
