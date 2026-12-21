@@ -32,7 +32,12 @@ async function run() {
       await initializeStore(client)
       return { initialized: true }
     }
-    if (action === 'state') return await readState(client)
+    if (action === 'state') {
+      const state = await readState(client)
+      if (!state.active) return state
+      const { rows } = await client.execute('SELECT started_at FROM depot_q_campaign')
+      return { ...state, startAt: rows[0].started_at }
+    }
     if (action === 'journal') {
       const { rows } = await client.execute('SELECT source,id,type,occurred_at,received_at,mission,decision FROM depot_q_inbox ORDER BY rowid DESC LIMIT 100')
       return rows

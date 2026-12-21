@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 
 const map = process.env.DEMO_URL || 'http://127.0.0.1:3000/macomisyon'
 const url = map + '/sans-carte'
+const depotOrigin = process.env.NUXT_PUBLIC_QUILIVREOU_ORIGIN || 'https://quilivreou.fr'
 const output = process.env.JOURNAL_REVIEW_DIR || '.impeccable/review/journal'
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -60,6 +61,7 @@ try {
     await tabTo(page, 'a[href$="lieu=depot-q"]')
     await page.keyboard.press('Enter')
     await page.waitForURL(url + '?lieu=depot-q')
+    assert.equal(await page.locator('.journal-project a.depot-action').getAttribute('href'), depotOrigin)
     await tabTo(page, 'summary')
     await page.keyboard.press('Space')
     await page.locator('details[open] p').first().waitFor()
@@ -151,6 +153,7 @@ try {
     await inside.locator('.enter-depot').click()
     await inside.waitForURL(url + '?lieu=' + slug)
     await inside.locator('.journal-project').waitFor()
+    if (slug === 'depot-q') assert.equal(await inside.locator('.journal-project a.depot-action').getAttribute('href'), depotOrigin)
     if (slug === 'bank') assert.equal(await inside.locator('.meter b').first().innerText(), bank.active ? '0 / 8' : '32 / 8')
     console.log('PASS panne WebGL intérieure', name)
   }
@@ -202,6 +205,10 @@ try {
     if (selector === '.depot-q') {
       const feed = await phone.request.get(new URL('/api/macomisyon/depot-q', map).href)
       assert.equal(/compteurs simulés/.test(await room.locator('.depot-status').innerText()), !(await feed.json()).active)
+      await room.locator('.depot-project-button').tap()
+      assert.equal(await room.locator('a.depot-action').getAttribute('href'), depotOrigin)
+      await room.locator('.depot-panel-bar button').tap()
+      await room.locator('.depot-panel').waitFor({ state: 'detached' })
     }
     await room.locator('.depot-dock-actions button').first().tap()
     await room.locator('.depot-inventory button').last().tap()

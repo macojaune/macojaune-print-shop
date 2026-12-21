@@ -124,7 +124,7 @@ function applyScenario(id) {
 const unregisterDev = registerDevSections('depot-q', () => props.sharedState ? [] : [
   {
     id: 'depot-scenarios', title: 'Dépôt Q · états', context: 'interior', status: `${completedCount.value}/3`,
-    note: 'Chaque état remplace la progression locale du dépôt. Seuils provisoires : 10 inscriptions, 5 sites, 5 avis.',
+    note: 'Chaque état remplace la progression locale du dépôt.',
     actions: scenarios.map(scenario => ({ id: scenario.id, label: scenario.title, run: () => applyScenario(scenario.id) })),
   },
   {
@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
                 <span class="depot-inventory-count">{{ statusFor(mission.id, state) === 'blocked' ? '?' : `${state.counts[mission.id]}/${mission.goal}` }}</span>
               </button>
             </div>
-            <p v-if="!state.active" class="depot-note">Les inscriptions et les sites avancent en parallèle.</p>
+            <p v-if="!state.active" class="depot-note">Les trois compteurs avancent en parallèle, même pour les étapes verrouillées.</p>
           </template>
 
           <template v-else-if="panel === 'mission' && currentMission">

@@ -33,11 +33,11 @@ test('compiled Nitro receives a signed QLO contribution once and rejects invalid
     await rm(dir, { recursive: true, force: true })
   })
   await initializeStore(db)
+  const startAt = '2026-01-01T04:00:00.123Z'
   await administerDepot(db, 'activate', {
     id: 'http-qa', actor: 'node-test', reason: 'Isolated receiver smoke test',
     baseline: { inscrits: 16, boutiques: 20, retours: 12 },
-    goals: { inscrits: 1, boutiques: 1, retours: 1 },
-    requires: { inscrits: null, boutiques: null, retours: 'boutiques' },
+    startAt,
   })
 
   const listener = createServer()
@@ -67,19 +67,20 @@ test('compiled Nitro receives a signed QLO contribution once and rejects invalid
     return response.json()
   }
   assert.deepEqual((await read()).counts, { inscrits: 0, boutiques: 0, retours: 0 })
+  assert.deepEqual((await read()).goals, { inscrits: 10, boutiques: 3, retours: 5 })
 
   const event = {
     schemaVersion: 1, id: 'qa:shop-created:1', source: 'quilivreou', type: 'shop.created',
-    occurredAt: new Date().toISOString(), actorId: 'qlo:user:1', subjectId: 'qlo:shop:1',
+    occurredAt: startAt, actorId: 'qlo:user:1', subjectId: 'qlo:shop:1',
     data: { deliveryStatus: 'ships', hasInitialReview: true, territoryCount: 2 },
   }
   const raw = JSON.stringify(event)
-  async function send(body, valid = true, chunked = false) {
+  async function send(body, valid = true, chunked = false, id = event.id) {
     const timestamp = String(Math.floor(Date.now() / 1000))
     const digest = createHmac('sha256', valid ? secret : 'invalid-test-key').update(timestamp + '.').update(body).digest('hex')
     return fetch(base + '/events/quilivreou', {
       method: 'POST', headers: {
-        'content-type': 'application/json', 'idempotency-key': event.id,
+        'content-type': 'application/json', 'idempotency-key': id,
         'x-business-events-timestamp': timestamp, 'x-business-events-signature': 'v1=' + digest,
       },
       body: chunked ? Readable.from([body.slice(0, 4096), body.slice(4096)]) : body,
@@ -88,6 +89,10 @@ test('compiled Nitro receives a signed QLO contribution once and rejects invalid
   }
 
   assert.equal((await send(raw, false)).status, 401)
+  const old = { ...event, id: 'qa:shop-created:0', subjectId: 'qlo:shop:2', occurredAt: '2026-01-01T04:00:00.122Z' }
+  const ignored = await send(JSON.stringify(old), true, false, old.id)
+  assert.equal(ignored.status, 200)
+  assert.deepEqual(await ignored.json(), { duplicate: false, projected: false })
   assert.equal((await read()).counts.boutiques, 0)
   const first = await send(raw)
   assert.equal(first.status, 200)
@@ -101,6 +106,7 @@ test('compiled Nitro receives a signed QLO contribution once and rejects invalid
   assert.equal((await send(oversized, true, true)).status, 413)
   const state = await read()
   assert.deepEqual(state.counts, { inscrits: 0, boutiques: 1, retours: 0 })
-  assert.deepEqual(state.completed, ['boutiques'])
-  assert.equal((await db.execute('SELECT COUNT(*) AS total FROM depot_q_inbox')).rows[0].total, 1)
+  assert.deepEqual(state.completed, [])
+  assert.deepEqual((await db.execute('SELECT decision FROM depot_q_inbox ORDER BY rowid')).rows.map(row => row.decision),
+    ['before_activation', 'projected'])
 })
