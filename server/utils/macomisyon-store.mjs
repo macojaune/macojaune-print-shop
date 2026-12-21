@@ -48,7 +48,7 @@ export async function initializeStore(client) {
   await client.batch(schema, 'write')
 }
 
-export async function writeStore(client, fn) {
+export async function writeStore(client, fn, { dryRun = false } = {}) {
   // A mounted SQLite volume can report transient contention at BEGIN or COMMIT.
   // Closing an uncommitted transaction rolls it back before retrying.
   for (let attempt = 0; ; attempt++) {
@@ -56,7 +56,8 @@ export async function writeStore(client, fn) {
     try {
       tx = await client.transaction('write')
       const result = await fn(tx)
-      await tx.commit()
+      if (dryRun) await tx.rollback()
+      else await tx.commit()
       return result
     } catch (error) {
       if (error.code !== 'SQLITE_BUSY' || attempt >= 12) throw error
@@ -177,16 +178,17 @@ function officeInput(action, input) {
 }
 
 // This operator API is only called from a CLI using the dedicated DB credentials.
-export async function administerDepot(client, action, input) {
+export async function administerDepot(client, action, input, { dryRun = false } = {}) {
   const parameters = officeInput(action, input)
   const encoded = JSON.stringify(parameters)
+  const report = async (tx, duplicate) => dryRun ? { dryRun, duplicate, state: await readState(tx) } : { duplicate }
   return writeStore(client, async tx => {
     const prior = (await tx.execute({ sql: 'SELECT * FROM depot_q_operations WHERE id = ?', args: [input.id] })).rows[0]
     if (prior) {
       if (prior.action !== action || prior.actor !== input.actor || prior.reason !== input.reason || prior.parameters !== encoded) {
         throw new Error('Operation identifier already used')
       }
-      return { duplicate: true }
+      return report(tx, true)
     }
     const campaign = (await tx.execute('SELECT * FROM depot_q_campaign')).rows[0]
     if (action === 'activate') {
@@ -217,6 +219,6 @@ export async function administerDepot(client, action, input) {
       sql: `INSERT INTO depot_q_operations(id,action,actor,reason,parameters,created_at) VALUES(?,?,?,?,?,${nowSql})`,
       args: [input.id, action, input.actor, input.reason, encoded],
     })
-    return { duplicate: false }
-  })
+    return report(tx, false)
+  }, { dryRun })
 }

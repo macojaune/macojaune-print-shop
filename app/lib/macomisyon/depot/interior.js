@@ -5,7 +5,6 @@ export const depotProject = {
   lead: 'Qui livre vraiment chez nous ?',
   description: 'Un catalogue de boutiques nourri par des expériences de commande. D’abord en Guadeloupe et en Martinique, pour savoir ce qui arrive vraiment à destination.',
   story: 'Ce Fenwick représente le projet. Quand les trois Komisyon sont accomplies, le chariot se relève, le rideau s’ouvre et les colis repartent.',
-  url: 'https://quilivreou.marvinl.com',
   action: 'Ouvrir QuiLivreOù',
   waiting: 'Le compteur est prêt. L’étape sera validée dès que sa condition sera remplie.',
   locked: 'Étape verrouillée',
