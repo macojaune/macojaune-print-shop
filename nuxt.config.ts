@@ -54,10 +54,6 @@ export default defineNuxtConfig({
       publicPrefix: 'pictures/runs',
       manifestPrefix: 'manifests/runs',
     },
-    choKache: {
-      internalCodesJson: process.env.NUXT_CHO_KACHE_INTERNAL_CODES_JSON || process.env.CHO_KACHE_INTERNAL_CODES_JSON || '',
-      r2Prefix: process.env.NUXT_CHO_KACHE_R2_PREFIX || process.env.CHO_KACHE_R2_PREFIX || 'private/cho-kache/discoveries',
-    },
     public: {
       stripe: {
         key: stripePublishableKey,
@@ -69,10 +65,6 @@ export default defineNuxtConfig({
       assetBaseUrl,
       // Shows the Maco'misyon simulation panel. Enabled on DEV only, never in production.
       macomisyonDevTools: false,
-      mapbox: {
-        accessToken: process.env.NUXT_PUBLIC_MAPBOX_TOKEN || '',
-        styleUrl: process.env.NUXT_PUBLIC_MAPBOX_STYLE_URL || 'mapbox://styles/mapbox/standard',
-      },
     }
   },
   modules: [
@@ -107,7 +99,7 @@ export default defineNuxtConfig({
       },
     },
   },
-  css: ['@/assets/css/tailwind.css', 'mapbox-gl/dist/mapbox-gl.css'],
+  css: ['@/assets/css/tailwind.css'],
   app: {
     head: {
       charset: 'utf-8',
