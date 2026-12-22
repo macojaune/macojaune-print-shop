@@ -245,8 +245,7 @@ function furnish(scene, shared) {
   carton(.55, .075, 1.7, .62, .55, .6)
   finish('cartons-3')
 
-  // Ça suffit: a « À louer » post in the yard, the truck waiting, and more scolos than ever
-  // laying siege to the house from the garden.
+  // An « À louer » post in the yard for the move.
   box([.09, 1.2, .09], [-3.3, .5, 3.95], teak)
   box([1.15, .62, .06], [-3.3, 1.05, 3.99], white)
   box([1.2, .07, .07], [-3.3, 1.38, 3.99], coral)
@@ -295,7 +294,7 @@ export function createScoloWorld(canvas, { onMarkers, onSelect, onAvailability, 
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-8, 8, 6, -6, .1, 100)
-  const home = new THREE.Vector3(.02, .92, .42)
+  const home = new THREE.Vector3(.02, 1.24, .42)
   const offset = new THREE.Vector3(5, 14.5, 17.6)
   camera.position.copy(home).add(offset)
   const controls = new OrbitControls(camera, canvas)
@@ -369,6 +368,7 @@ export function createScoloWorld(canvas, { onMarkers, onSelect, onAvailability, 
       batches.insects.setColorAt(i, tint.setHex(timer ? 0x696154 : 0xffffff))
     }
     batches.insects.instanceMatrix.needsUpdate = batches.insects.instanceColor.needsUpdate = true
+    batches.insects.computeBoundingSphere()
     invalidate()
   }
   function project(x, y, z) {
@@ -398,6 +398,19 @@ export function createScoloWorld(canvas, { onMarkers, onSelect, onAvailability, 
       const lift = Math.max(14, .52 * width * camera.zoom / (camera.right - camera.left))
       return { id: station.id, x, y: y - lift, visible: x > 0 && x < width && y > 0 && y < height }
     })
+    // Keep the labels apart even when the height limits the scale of the model.
+    // Move the tag, leaving its arrow aimed at the object.
+    const spacing = width <= 360 ? 97 : 108
+    const onscreen = labels.filter(label => label.visible)
+    const middle = onscreen.length === 2 ? (onscreen[0].x + onscreen[1].x) / 2 : width / 2
+    for (const [i, label] of onscreen.entries()) {
+      const offset = i - (onscreen.length - 1) / 2
+      const intended = middle + offset * spacing
+      const x = onscreen.length === 3 && width < 420 ? intended : (intended - label.x) * offset > 0 ? intended : label.x
+      const centre = THREE.MathUtils.clamp(x, spacing / 2, width - spacing / 2)
+      label.arrow = THREE.MathUtils.clamp(label.x - centre, -32, 32)
+      label.x = centre
+    }
     const signature = JSON.stringify(labels)
     if (signature !== lastLabels) { lastLabels = signature; onMarkers(labels) }
   }
@@ -409,7 +422,7 @@ export function createScoloWorld(canvas, { onMarkers, onSelect, onAvailability, 
     width = Math.max(1, canvas.clientWidth)
     height = Math.max(1, canvas.clientHeight)
     const aspect = width / height
-    const span = Math.max(width < 700 ? 11.6 : 14.8, aspect * 9.15)
+    const span = width < 700 ? Math.max(11.6, aspect * 8.6) : Math.max(14.8, aspect * 10.55)
     Object.assign(camera, { left: -span / 2, right: span / 2, top: span / (2 * aspect), bottom: -span / (2 * aspect) })
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
