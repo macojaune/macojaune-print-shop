@@ -63,11 +63,13 @@ function escape(event) {
         <GameIcon name="home" /><p>La 3D est indisponible. Ouverture des mini-jeux dans le carnet…</p>
       </div>
       <div v-else-if="!ready" class="depot-fallback" role="status"><p>On ouvre les volets…</p></div>
-      <div v-if="ready && !unavailable && !panel" class="depot-scene-tools">
-        <button type="button" aria-label="Zoomer dans la maison" @click="scene?.zoomBy(1.22)"><GameIcon name="plus" /></button>
-        <button type="button" aria-label="Dézoomer dans la maison" @click="scene?.zoomBy(1 / 1.22)"><GameIcon name="minus" /></button>
-        <button type="button" aria-label="Recentrer la maison" @click="scene?.resetView()"><GameIcon name="locate" /></button>
-      </div>
+      <Teleport v-if="ready && !unavailable && !panel" to="#scolo-tools">
+        <div class="house-tools">
+          <button type="button" aria-label="Zoomer dans la maison" @click="scene?.zoomBy(1.22)"><GameIcon name="plus" /></button>
+          <button type="button" aria-label="Dézoomer dans la maison" @click="scene?.zoomBy(1 / 1.22)"><GameIcon name="minus" /></button>
+          <button type="button" aria-label="Recentrer la maison" @click="scene?.resetView()"><GameIcon name="locate" /></button>
+        </div>
+      </Teleport>
     </div>
 
     <footer class="depot-dock" :inert="!!panel">
@@ -77,7 +79,7 @@ function escape(event) {
           <p v-if="simulated">Simulation locale des mini-jeux.</p>
           <p v-else-if="feedStatus === 'loading'">Lecture des rencontres Scolo…</p>
           <p v-else-if="feedStatus === 'error'">Rencontres Scolo indisponibles.</p>
-          <p v-else>Touche un scolo pour l’écraser. Ici, ça ne compte pas !</p>
+          <p v-else>Écrase les scolos, le compteur ne bougera pas !</p>
         </div>
       </div>
       <div class="depot-dock-actions">
@@ -120,6 +122,10 @@ function escape(event) {
 
 <style scoped src="~/assets/css/macomisyon-interior.css" />
 <style scoped>
+.house-tools { display: flex; }
+.house-tools button { display: grid; place-items: center; width: 44px; height: 44px; border-left: 1px solid #ffffff24; touch-action: manipulation; }
+.house-tools button:hover { color: #ffcf43; }
+.house-tools button:focus-visible { outline: 2px solid #ffcf43; outline-offset: -3px; }
 .scolo-house { min-height: 0; display: flex; flex-direction: column; background: linear-gradient(#9acfc3, #fff1ca 63%, #e8c89f); }
 .scolo-house .depot-viewport { position: relative; inset: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .scolo-house .scoreboard { margin-top: clamp(14px, 3svh, 36px); flex-shrink: 0; z-index: 1; }
@@ -136,13 +142,12 @@ function escape(event) {
 }
 @media (max-width: 699px) {
   .scolo-house .depot-panel { top: auto; bottom: 0; right: 0; width: 100%; max-height: 82%; box-shadow: 0 -6px 26px #081c1644; }
-  .scolo-house .depot-scene-tools { flex-direction: row; bottom: 8px; right: 8px; }
-  .scolo-house .depot-scene-tools button { border: 0; border-right: 1px solid #506657; }
   .scolo-house .depot-status p { font-size: 12px; }
 }
 @media (max-height: 680px) {
   .scolo-house .depot-dock { padding: 8px 10px; }
   .scolo-house .depot-status { margin-bottom: 6px; }
+  .scolo-house .depot-status p { margin-top: 2px; font-size: 11px; }
   .scolo-house .scoreboard { margin-top: 8px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {

@@ -450,8 +450,9 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
     <!-- eslint-disable-next-line vue/no-v-html -- static markup with an allowlisted local URL, see noScriptLink -->
     <noscript v-html="noScriptLink" />
     <section class="game-console" :class="{ 'is-interior': inInterior }" aria-label="Le monde de Maco’misyon">
-      <div v-if="inInterior" class="console-topline">
+      <div v-if="inInterior" class="console-topline" :class="{ 'house-bar': inScolo }">
         <button ref="backButton" class="world-back" type="button" @click="leavePlace"><GameIcon name="back" />Retour au monde</button>
+        <div v-if="inScolo" id="scolo-tools" />
       </div>
 
       <div ref="gameStage" class="game-stage">
@@ -574,6 +575,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 .console-topline { position: relative; display: flex; justify-content: space-between; align-items: center; height: 43px; flex-shrink: 0; padding: 0 18px; background: var(--game-ink); color: var(--game-paper); border-bottom: 1px solid #ffffff24; }
 .world-back { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; background: none; border: 0; padding: 4px 0; font-size: 11px !important; color: var(--game-paper); }
 .world-back { font-weight: 600 !important; }
+.game-console .house-bar { height: 44px; padding-right: 4px; }
 .game-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #cae0ca; }
 .world-layer { position: absolute; inset: 0; }
 @media (scripting: none) {

@@ -50,6 +50,8 @@ try {
       const box = await marker.boundingBox()
       assert.ok(box.width > 70 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width)
     }
+    const [left, right] = await house.locator('.scolo-marker').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect()))
+    assert.ok(left.right < right.left, 'les repères doivent rester distincts')
     const stats = await house.locator('.scoreboard').allTextContents()
     if (feed.lastEncounterAt) {
       const localDate = at => Date.parse(new Date(at).toLocaleDateString('sv-SE', { timeZone: 'America/Guadeloupe' }))
@@ -63,17 +65,17 @@ try {
     const canvas = house.locator('canvas')
     const bounds = await canvas.boundingBox()
     // Project the centipede just in front of the table using the initial camera.
-    const unit = Math.min(bounds.width / (mobile ? 11.6 : 14.8), bounds.height / 9.15)
+    const unit = Math.min(bounds.width / (mobile ? 11.6 : 14.8), bounds.height / (mobile ? 8.6 : 10.55))
     const x = bounds.x + bounds.width / 2 + .83 * unit
-    const y = bounds.y + bounds.height / 2 + 1.4 * unit
+    const y = bounds.y + bounds.height / 2 + 1.65 * unit
     const tap = (x, y) => mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
     await tap(x, y)
     await house.locator('.burst').waitFor({ timeout: 2500 })
     assert.deepEqual(await house.locator('.scoreboard').allTextContents(), stats)
     assert.equal(await house.getAttribute('data-completed'), String(feed.games.length))
     assert.equal(await house.locator('.depot-panel').count(), 0)
-    await button('Zoomer dans la maison').click()
-    await button('Recentrer la maison').click()
+    await page.getByRole('button', { name: 'Zoomer dans la maison' }).click()
+    await page.getByRole('button', { name: 'Recentrer la maison' }).click()
     await house.locator('.burst').waitFor({ state: 'detached' })
     for (const game of feed.games) {
       const marker = house.getByRole('button', { name: game.label + ', mini-jeu débloqué' })
