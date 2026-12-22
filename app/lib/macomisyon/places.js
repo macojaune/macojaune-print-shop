@@ -32,7 +32,7 @@ export const places = [
   { id: 'omasla', kind: 'discovery', icon: 'drum', name: 'La cour du Mas', description: 'Des tambours rangés, des costumes et des fanions. Les préparatifs se poursuivent dans la cour.', available: false },
   {
     id: 'scolo', interior: 'scolo', icon: 'arcade', name: 'La maison aux cartons',
-    description: 'Des bêtes à mille pattes partout sous la galerie, et déjà quelques cartons. Quelqu’un ici est à bout.',
+    description: 'Une sandale par terre, un coutelas sur la table. Quelque chose file sous le canapé…',
     enterLabel: 'Entrer dans la maison', available: true,
   },
 ]

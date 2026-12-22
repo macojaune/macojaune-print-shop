@@ -1,20 +1,33 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
-import { scoloHouse, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
+import ScoloGame from './ScoloGame.vue'
+import ScoloBoard from './ScoloBoard.vue'
+import { daysWithoutScolo } from '../../lib/macomisyon/scolo/model.js'
+import { scoloGames, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
 
-const props = defineProps({ state: { type: Object, required: true }, feedStatus: { type: String, default: 'ready' }, paused: Boolean })
+const props = defineProps({
+  state: { type: Object, required: true },
+  feed: { type: Object, default: null },
+  feedStatus: { type: String, default: 'ready' },
+  simulated: Boolean,
+  paused: Boolean,
+})
 const emit = defineEmits(['unavailable'])
 const scene = ref(null)
 const panel = ref(null)
-const house = computed(() => scoloHouse(props.state))
+const games = computed(() => scoloGames(props.feed, props.feedStatus === 'ready' ? props.state : null))
+const days = computed(() => daysWithoutScolo(props.feed?.lastEncounterAt))
 const selected = ref(null)
-const current = computed(() => house.value.missions.find(weapon => weapon.id === selected.value))
+const current = computed(() => games.value.find(weapon => weapon.id === selected.value))
 const heading = ref(null)
 const inventory = ref(null)
 const ready = ref(false)
 const unavailable = ref(false)
 watch(unavailable, value => emit('unavailable', value))
+watch(current, value => {
+  if (panel.value === 'mission' && !value) close()
+})
 let trigger
 async function open(name, id) {
   if (!panel.value) trigger = document.activeElement
@@ -40,12 +53,14 @@ function escape(event) {
 
 <template>
   <section class="depot-q scolo-house" :data-completed="state.completed.length" :data-ready="state.ready" aria-label="La maison aux cartons" @keydown.esc="escape">
-    <div class="depot-viewport">
+    <div class="depot-viewport" :inert="!!panel">
+      <ScoloBoard v-show="!panel" :days="days" :feed="feed" />
       <MacomisyonScoloDiorama
-ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused"
-        @select="id => open('mission', id)" @ready="ready = true; unavailable = false" @error="unavailable = true" />
+        ref="scene" :games="games" :completed="state.completed" :selected="current?.id" :paused="paused || !!panel"
+        @select="id => open('mission', id)" @ready="ready = true; unavailable = false" @error="unavailable = true"
+      />
       <div v-if="unavailable" class="depot-fallback" role="status">
-        <GameIcon name="home" /><p>La vue 3D est indisponible. Ouvre les Komisyon pour suivre les trois armes.</p>
+        <GameIcon name="home" /><p>La 3D est indisponible. Ouverture des mini-jeux dans le carnet…</p>
       </div>
       <div v-else-if="!ready" class="depot-fallback" role="status"><p>On ouvre les volets…</p></div>
       <div v-if="ready && !unavailable && !panel" class="depot-scene-tools">
@@ -55,46 +70,48 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
       </div>
     </div>
 
-    <footer class="depot-dock">
+    <footer class="depot-dock" :inert="!!panel">
       <div class="depot-status" aria-live="polite">
-        <div><h2>{{ house.title }}</h2><p>{{ feedStatus === 'loading' ? 'Lecture des rencontres Scolo…' : feedStatus === 'error' ? 'Rencontres Scolo indisponibles. Recharge la carte pour réessayer.' : house.situation }}</p></div>
-        <span class="depot-repair-count" :aria-label="state.completed.length + ' Komisyon accomplies sur 3'"><b>{{ state.completed.length }}</b><span>/ 3</span></span>
+        <div>
+          <h2>{{ state.ready ? 'Cette fois, je déménage !' : 'Les scolos sont de retour !' }}</h2>
+          <p v-if="simulated">Simulation locale des mini-jeux.</p>
+          <p v-else-if="feedStatus === 'loading'">Lecture des rencontres Scolo…</p>
+          <p v-else-if="feedStatus === 'error'">Rencontres Scolo indisponibles.</p>
+          <p v-else>Touche un scolo pour l’écraser. Ici, ça ne compte pas !</p>
+        </div>
       </div>
       <div class="depot-dock-actions">
-        <button id="scolo-missions" ref="inventory" type="button" class="depot-action" @click="open('inventory')"><GameIcon name="parcel" />Les Komisyon<GameIcon name="arrow" /></button>
-        <button type="button" class="depot-project-button" @click="open('project')"><GameIcon name="arcade" />Le projet</button>
+        <button id="scolo-missions" ref="inventory" type="button" class="depot-action" @click="open('inventory')"><GameIcon name="arcade" />Les mini-jeux<GameIcon name="arrow" /></button>
+        <button type="button" class="depot-project-button" @click="open('project')"><GameIcon name="home" />Le projet</button>
       </div>
     </footer>
 
     <section v-if="panel" class="depot-panel" aria-labelledby="scolo-panel-title">
       <header class="depot-panel-bar">
-        <span>{{ panel === 'inventory' ? 'Carnet de Komisyon' : panel === 'project' ? 'Fiche projet' : 'Komisyon · ' + current.subtitle }}</span>
+        <span>{{ panel === 'inventory' ? 'Scolo' : panel === 'project' ? 'Le projet' : 'Mini-jeu · ' + current?.room }}</span>
         <button type="button" aria-label="Fermer le panneau" @click="close"><GameIcon name="close" /></button>
       </header>
       <div :key="panel === 'mission' ? selected : panel" class="depot-panel-content">
         <template v-if="panel === 'inventory'">
-          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ scoloProject.objective }}</h2>
-          <p>{{ scoloProject.rules }}</p>
+          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">Les mini-jeux</h2>
+          <p>Chaque fois que j’utilise une nouvelle arme contre un scolo chez moi, son mini-jeu se débloque.</p>
           <div class="depot-inventory">
-            <button v-for="weapon in house.missions" :key="weapon.id" type="button" :data-state="weapon.status" :data-mission="weapon.id" @click="open('mission', weapon.id)">
-              <GameIcon :name="weapon.status === 'completed' ? 'check' : 'lock'" />
-              <span class="depot-inventory-copy"><strong>{{ weapon.title }}</strong><small>{{ weapon.subtitle }} · {{ weapon.status === 'completed' ? 'Utilisée contre un scolo' : 'À venir' }}</small></span>
+            <button v-for="item in games" :key="item.id" type="button" :data-mission="item.id" @click="open('mission', item.id)">
+              <GameIcon :name="item.unlocked === null ? 'arcade' : item.unlocked ? 'check' : 'lock'" />
+              <span class="depot-inventory-copy"><strong>{{ item.label }}</strong><small>{{ item.unlocked === null ? 'Données indisponibles' : item.unlocked ? 'Débloqué' : 'Verrouillé' }}</small></span>
+              <GameIcon name="arrow" />
             </button>
           </div>
         </template>
         <template v-else-if="panel === 'mission' && current">
-          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ current.title }}</h2>
-          <p>{{ current.description }}</p>
-          <p class="depot-waiting">{{ current.effect }}</p>
-          <a v-if="current.status === 'completed'" class="depot-action" :href="scoloProject.url" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /></a>
-          <button type="button" class="depot-text-button" @click="open('inventory')">Toutes les Komisyon</button>
+          <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ current.label }}</h2>
+          <ScoloGame :item="current" />
+          <button type="button" class="depot-text-button" @click="open('inventory')">Tous les mini-jeux</button>
         </template>
         <template v-else>
           <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ scoloProject.title }}</h2>
           <p>{{ scoloProject.description }}</p>
-          <a class="depot-action" :href="scoloProject.url" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /></a>
-          <a v-for="ranking in scoloProject.rankings" :key="ranking.url" class="depot-text-button" :href="ranking.url" target="_blank" rel="noopener noreferrer">{{ ranking.label }} ↗</a>
-          <p class="depot-note">{{ scoloProject.note }}</p>
+          <a v-if="feed" class="depot-action" :href="feed.origin + '/#jeu'" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /><span class="sr-only"> (nouvel onglet)</span></a>
         </template>
       </div>
     </section>
@@ -103,11 +120,33 @@ ref="scene" :completed="state.completed" :selected="current?.id" :paused="paused
 
 <style scoped src="~/assets/css/macomisyon-interior.css" />
 <style scoped>
-.scolo-house { min-height: 0; background: #d6dfc7; }
+.scolo-house { min-height: 0; display: flex; flex-direction: column; background: linear-gradient(#9acfc3, #fff1ca 63%, #e8c89f); }
+.scolo-house .depot-viewport { position: relative; inset: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scolo-house .scoreboard { margin-top: clamp(14px, 3svh, 36px); flex-shrink: 0; z-index: 1; }
+.scolo-house .depot-dock { position: relative; height: auto; }
+.scolo-house .depot-status p, .scolo-house .depot-inventory small { font-size: 13px; }
+.scolo-house .depot-panel h2 { margin-bottom: 12px; }
+.scolo-house .depot-panel-content { padding: 15px 20px 8px; }
+.scolo-house .depot-panel-bar { font-size: 13px; }
+.scolo-house .depot-text-button { margin-inline: auto; }
+.scolo-house .depot-inventory button, .scolo-house .depot-panel p { margin-bottom: 10px; }
 @media (min-width: 700px) {
-  .scolo-house .depot-panel { width: min(350px, 38%); }
+  .scolo-house .depot-panel { width: min(350px, 38%); max-height: calc(100% - 36px); }
+  .scolo-house .scoreboard { position: absolute; top: 0; left: 3%; }
 }
-@media (max-width: 699px) and (orientation: portrait) {
-  .scolo-house .depot-panel { top: auto; bottom: 138px; right: 8px; width: calc(100% - 16px); max-height: min(330px, calc((100% - 138px) * .58)); }
+@media (max-width: 699px) {
+  .scolo-house .depot-panel { top: auto; bottom: 0; right: 0; width: 100%; max-height: 82%; box-shadow: 0 -6px 26px #081c1644; }
+  .scolo-house .depot-scene-tools { flex-direction: row; bottom: 8px; right: 8px; }
+  .scolo-house .depot-scene-tools button { border: 0; border-right: 1px solid #506657; }
+  .scolo-house .depot-status p { font-size: 12px; }
+}
+@media (max-height: 680px) {
+  .scolo-house .depot-dock { padding: 8px 10px; }
+  .scolo-house .depot-status { margin-bottom: 6px; }
+  .scolo-house .scoreboard { margin-top: 8px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .scolo-house .scoreboard { position: absolute; top: 0; left: 8px; transform-origin: top left; transform: scale(.8); }
+  .scolo-house .depot-status p { display: none; }
 }
 </style>
