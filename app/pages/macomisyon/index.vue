@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import GameIcon from '../../components/macomisyon/GameIcon.vue'
 import { STORAGE_KEY as DEPOT_STORAGE_KEY, createStore } from '../../lib/macomisyon/depot/model.js'
-import { createScoloStore, scoloStateFromEncounters, weapons as scoloWeapons } from '../../lib/macomisyon/scolo/model.js'
+import { createScoloStore, scoloState as houseProgress, weapons as scoloWeapons } from '../../lib/macomisyon/scolo/model.js'
 import { describePlaces, journalUrl, placeStatus } from '../../lib/macomisyon/places.js'
 import { BANK_STORAGE_KEY, bankProgress, createBankStore, isBankDemo, simulateBankCampaign } from '../../lib/macomisyon/bank/model.js'
 import { devToolsFlag, registerDevSections } from '../../lib/macomisyon/dev-tools.js'
@@ -49,30 +49,34 @@ async function refreshBank() {
   bankFeed.value = next
 }
 let scoloStore: ReturnType<typeof createScoloStore>
-const emptyHouse = () => createScoloStore({ storage: null }).getState()
-const liveHouse = ref(emptyHouse())
-const simulatedHouse = ref<ReturnType<typeof emptyHouse> | null>(null)
-const scoloState = computed(() => simulatedHouse.value ?? liveHouse.value)
+type HouseFeed = {
+  lastEncounterAt: string | null
+  session: { startedAt: string | null, status: 'open' | 'closed', participants: number } | null
+  pot: number | null
+  origin: string
+  games: { id: string, label: string, playUrl: string | null, rankingUrl: string | null, top: { rank: number, name: string, score: number | string }[] | null }[]
+}
+const houseFeed = shallowRef<HouseFeed | null>(null)
+const simulatedHouse = ref<ReturnType<typeof houseProgress> | null>(null)
+const scoloState = computed(() => simulatedHouse.value ?? houseProgress(houseFeed.value))
 const feedStatus = ref<'loading' | 'ready' | 'error'>('loading')
-const overrideKey = 'macomisyon-scolo-simulation'
-const encounterFreshnessMs = 15 * 60 * 1000
-let lastEncounterRequest = -Infinity
-let fetchingEncounters = false
-async function refreshEncounters() {
+const overrideKey = 'macomisyon-scolo-simulation-v3'
+let lastHouseRequest = -Infinity
+let fetchingHouse = false
+async function refreshHouse() {
   const now = performance.now()
-  if (document.hidden || fetchingEncounters || now - lastEncounterRequest < encounterFreshnessMs) return
-  lastEncounterRequest = now
-  fetchingEncounters = true
+  const freshness = inScolo.value || feedStatus.value === 'error' ? 30000 : 900000
+  if (document.hidden || fetchingHouse || now - lastHouseRequest < freshness) return
+  lastHouseRequest = now
+  fetchingHouse = true
   try {
-    const { encounters } = await $fetch<{ encounters: { weapon: string, occurredAt: string }[] }>('/api/macomisyon/encounters')
-    const state = scoloStateFromEncounters(encounters)
-    if (!state) throw new Error('Invalid encounter feed')
-    liveHouse.value = state
+    houseFeed.value = await $fetch<HouseFeed>('/api/macomisyon/house', { timeout: 6500, retry: 0 })
     feedStatus.value = 'ready'
   } catch {
+    houseFeed.value = null
     feedStatus.value = 'error'
   } finally {
-    fetchingEncounters = false
+    fetchingHouse = false
   }
 }
 function startSimulation() {
@@ -126,6 +130,7 @@ const depotRepaired = computed(() => depotFeed.value?.active ? depotFeed.value.r
 let depotPending = false
 let progressTimer: ReturnType<typeof setInterval>
 function refreshProgress() {
+  void refreshHouse()
   void refreshDepot()
   void refreshBank()
 }
@@ -176,7 +181,10 @@ const journal = computed(() => journalUrl(route.query.lieu))
 // journalUrl only returns fixed local paths and never echoes the query.
 const noScriptLink = computed(() => `<a class="journal-access" href="${journal.value}">Découvrir les lieux et leurs Komisyon sans carte</a>`)
 const interiorError = ref(false)
-watch(interior, () => { interiorError.value = false })
+watch(interior, () => {
+  interiorError.value = false
+  if (inScolo.value) void refreshHouse()
+})
 
 // Give the browser a chance to restore a temporarily lost WebGL context.
 // A failed first render has no context to restore.
@@ -196,8 +204,6 @@ onMounted(() => {
   if (devTools) {
     try { if (localStorage.getItem(overrideKey) === '1') simulatedHouse.value = scoloStore.getState() } catch { /* Storage may be disabled. */ }
   }
-  document.addEventListener('visibilitychange', refreshEncounters)
-  void refreshEncounters()
   unregisterDev = registerDevSections('world', devWorldSections)
   if (!route.query.lieu) {
     try { if (localStorage.getItem(guideKey) === 'seen') return } catch { /* Storage may be disabled. */ }
@@ -208,7 +214,6 @@ onBeforeUnmount(() => {
   alive = false
   clearInterval(progressTimer)
   document.removeEventListener('visibilitychange', refreshProgress)
-  document.removeEventListener('visibilitychange', refreshEncounters)
   placeObserver?.disconnect()
   unregisterDev?.()
 })
@@ -339,11 +344,13 @@ function resetEverything() {
 function devWorldSections() {
   const scolo = {
     id: 'scolo', title: 'La maison aux cartons', context: inScolo.value ? 'interior' as const : 'map' as const, focus: selected.value === 'scolo',
-    status: `${scoloState.value.completed.length}/${scoloWeapons.length} armes`,
+    status: !simulatedHouse.value && feedStatus.value !== 'ready'
+      ? (feedStatus.value === 'error' ? 'Données indisponibles' : 'Chargement…')
+      : scoloState.value.ready ? 'Déménagement' : scoloWeapons.filter(w => scoloState.value.completed.includes(w.id)).map(w => w.label).join(' · ') || 'Aucun jeu débloqué',
     note: simulatedHouse.value ? 'Simulation locale active.' : 'La maison suit les rencontres de Scolo.',
     actions: [
-      ...scoloWeapons.map(weapon => ({ id: weapon.id, label: 'Élimination ' + weapon.with, disabled: scoloState.value.completed.includes(weapon.id), run: () => validateScoloWeapon(weapon.id) })),
-      { id: 'ready', label: 'Ça suffit (final acte I)', disabled: scoloState.value.ready, run: () => scoloWeapons.forEach(weapon => validateScoloWeapon(weapon.id)) },
+      ...scoloWeapons.map(weapon => ({ id: weapon.id, label: 'Débloquer · ' + weapon.label, disabled: scoloState.value.completed.includes(weapon.id), run: () => validateScoloWeapon(weapon.id) })),
+      { id: 'ready', label: 'Simuler le déménagement', disabled: scoloState.value.ready, run: () => { for (const id of ['sandale', 'coutelas', 'secret']) validateScoloWeapon(id) } },
       { id: 'reset', label: 'Réinitialiser la maison', tone: 'reset' as const, run: resetSimulation },
       { id: 'live', label: 'Reprendre les rencontres Scolo', disabled: !simulatedHouse.value, run: resumeEncounters },
     ],
@@ -434,7 +441,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 
 <template>
   <main class="maco-game" @keydown.esc="escapePanel">
-    <a class="game-skip" :href="inBank ? '#bank-missions' : inScolo ? '#scolo-missions' : '#project-access'">{{ inBank || inScolo ? 'Aller aux Komisyon' : 'Aller aux lieux' }}</a>
+    <a class="game-skip" :href="inBank ? '#bank-missions' : inScolo ? '#scolo-missions' : '#project-access'">{{ inScolo ? 'Aller aux mini-jeux' : inBank ? 'Aller aux Komisyon' : 'Aller aux lieux' }}</a>
     <header class="game-header">
       <NuxtLink to="/" class="site-return"><GameIcon name="back" :size="16" /><span>Retour au site</span></NuxtLink>
       <h1>Maco’misyon<span aria-hidden="true">.</span></h1>
@@ -450,7 +457,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
       <div ref="gameStage" class="game-stage">
         <div v-show="!inInterior" class="world-layer" :class="{ 'has-place': currentPlace && !panel }">
           <ClientOnly>
-            <MacomisyonJarryMap ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
+            <MacomisyonJarryMap v-if="!inScolo || loaded" ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
           <div v-if="!loaded && !mapError" class="world-loading" aria-live="polite"><strong>On ouvre la carte.</strong><span>Les lumières s’allument.</span></div>
           <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal">Voir les lieux</a></div>
@@ -522,7 +529,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
           </section>
         </div>
 
-        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" :feed-status="simulatedHouse ? 'ready' : feedStatus" @unavailable="interiorError = $event" />
+        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" :feed="houseFeed" :simulated="!!simulatedHouse" :feed-status="simulatedHouse ? 'ready' : feedStatus" @unavailable="interiorError = $event" />
         <ClientOnly v-if="inBank">
           <LazyMacomisyonMemeBank :state="bankState" @unavailable="interiorError = $event" @action="bankAction" />
           <template #fallback><div class="world-loading"><strong>On pousse la porte.</strong><span>Le sérieux est sous surveillance.</span></div></template>
@@ -539,7 +546,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
     </section>
 
     <footer class="game-footer">
-      <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : 'Scolo · Trop de scolos' }}</span>
+      <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : 'Scolo · La maison aux cartons' }}</span>
       <a class="journal-link" :href="journal">Version sans carte</a>
       <a class="feedback-link" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer">Signaler un bug ou une amélioration</a>
     </footer>

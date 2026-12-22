@@ -1,44 +1,51 @@
 <script setup>
 import { computed } from 'vue'
 import GameIcon from './GameIcon.vue'
-import JournalProject from './JournalProject.vue'
-import { scoloHouse, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
+import ScoloBoard from './ScoloBoard.vue'
+import ScoloGame from './ScoloGame.vue'
+import { scoloState } from '../../lib/macomisyon/scolo/model.js'
+import { scoloGames, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
 
 const props = defineProps({
-  state: { type: Object, default: null },
-  status: { type: Number, default: 200 },
+  feed: { type: Object, default: null },
+  days: { type: Number, default: null },
 })
-const house = computed(() => scoloHouse(props.state))
-const situation = computed(() => house.value.situation ?? (props.status === 503
-  ? 'Les rencontres ne sont pas encore reliées à cette maison.'
-  : 'Impossible de lire la progression pour le moment. Recharge la page pour réessayer.'))
+const games = computed(() => scoloGames(props.feed, props.feed && scoloState(props.feed)))
 </script>
 
 <template>
-  <JournalProject
-    :project="scoloProject"
-    :heading="house.title"
-    :situation="situation"
-    :missions="house.missions"
-    :completed="state?.completed.length ?? null"
-  >
-    <template #intro>
-      <h3>{{ scoloProject.objective }}</h3>
-      <p>{{ scoloProject.rules }}</p>
-    </template>
-    <div class="rankings">
-      <a v-for="ranking in scoloProject.rankings" :key="ranking.url" :href="ranking.url" target="_blank" rel="noopener noreferrer">
-        {{ ranking.label }} <GameIcon name="external" :size="16" /><span class="sr-only"> (nouvel onglet)</span>
-      </a>
-    </div>
-    <p>{{ scoloProject.note }}</p>
-  </JournalProject>
+  <section class="journal-project">
+    <h2>{{ scoloProject.title }}</h2>
+    <p>{{ scoloProject.description }}</p>
+    <a v-if="feed" class="depot-action" :href="feed.origin + '/#jeu'" target="_blank" rel="noopener noreferrer">
+      {{ scoloProject.action }}<GameIcon name="external" /><span class="sr-only"> (nouvel onglet)</span>
+    </a>
+    <ScoloBoard :days="days" :feed="feed" />
+    <h3>Les mini-jeux</h3>
+    <p v-if="!feed">Rencontres Scolo indisponibles.</p>
+    <details v-for="item in games" :key="item.id" :data-state="item.unlocked ? 'completed' : null">
+      <summary>
+        <span>{{ item.label }}</span>
+        <small v-if="item.unlocked !== null">{{ item.unlocked ? 'Débloqué' : 'Verrouillé' }}</small>
+        <GameIcon name="arrow" />
+      </summary>
+      <ScoloGame :item="item" />
+    </details>
+  </section>
 </template>
 
+<style scoped src="~/assets/css/macomisyon-interior.css" />
 <style scoped>
-h3 { margin-top: 1rem; font: 400 26px/1.1 Tanker, sans-serif; }
-.rankings { margin-block: 8px; display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
-.rankings a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 4px; }
-.rankings a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.rankings a:hover { text-decoration-thickness: 2px; }
+.journal-project { max-width: 640px; }
+h2, h3, summary span { font: 400 32px/1 Tanker, sans-serif; }
+h2, h3 { margin: 24px 0 12px; }
+.depot-action { margin: 18px 0 22px; }
+details { border-bottom: 1px solid #87977d; }
+summary { display: flex; align-items: center; gap: 12px; min-height: 60px; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary span { flex: 1; font-size: 24px; }
+summary small { padding: 3px 6px; font-weight: 700; }
+[data-state=completed] small { background: var(--depot-yellow); }
+summary:focus-visible { outline: 3px solid currentColor; }
+[open] summary svg { transform: rotate(90deg); }
 </style>

@@ -12,21 +12,25 @@ const streets = geography.roads.filter(road => road.name && road.points.length >
   const t = lengths[segment] ? distance / lengths[segment] : 0
   const x = THREE.MathUtils.lerp(a[0], b[0], t), z = THREE.MathUtils.lerp(a[1], b[1], t)
   const direction = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]).normalize()
-  return { id: road.id, name: road.name, length, position: new THREE.Vector3(x, groundHeight(x, z) + 0.045, z), direction }
+  const position = new THREE.Vector3(x, groundHeight(x, z) + 0.045, z)
+  return { id: road.id, name: road.name, position, end: position.clone().addScaledVector(direction, length / 2) }
 }).sort((a, b) => b.length - a.length)
 
 export function projectStreetLabels(camera, width, height, landmarks) {
   if (camera.zoom < 2.5) return []
   const labels = [], names = new Set()
-  const screen = point => {
-    const projected = point.clone().project(camera)
-    return { x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2, depth: projected.z }
+  const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  const center = new THREE.Vector3(), end = new THREE.Vector3()
+  function screen(point, out) {
+    out.copy(point).applyMatrix4(projection)
+    out.x = (out.x + 1) * width / 2
+    out.y = (1 - out.y) * height / 2
   }
   for (const street of streets) {
     if (names.has(street.name)) continue
-    const center = screen(street.position)
-    if (center.depth > 1 || center.x < 100 || center.x > width - 85 || center.y < 125 || center.y > height - 80) continue
-    const end = screen(street.position.clone().add(street.direction.clone().multiplyScalar(street.length / 2)))
+    screen(street.position, center)
+    if (center.z > 1 || center.x < 100 || center.x > width - 85 || center.y < 125 || center.y > height - 80) continue
+    screen(street.end, end)
     const textWidth = Math.min(175, street.name.length * 6.5)
     if (Math.hypot(end.x - center.x, end.y - center.y) * 2 < textWidth + 24) continue
     if (landmarks.some(marker => marker.visible && Math.abs(marker.x - center.x) < textWidth / 2 + 45 && Math.abs(marker.y - 22 - center.y) < 65)) continue
