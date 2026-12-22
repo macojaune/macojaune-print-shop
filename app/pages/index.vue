@@ -12,7 +12,7 @@
           </h1>
         </div>
 
-        <figure class="relative min-w-0 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 lg:self-center">
+        <figure class="home-map-frame relative min-w-0 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 lg:self-center">
           <NuxtLink
             to="/macomisyon"
             aria-labelledby="home-map-title home-map-action"
@@ -28,16 +28,18 @@
             </div>
             <div class="home-map-spread">
               <div class="home-map-view">
-                <img
-                  src="/macomisyon/apercu-reperes-786.webp"
-                  srcset="/macomisyon/apercu-reperes-786.webp 786w, /macomisyon/apercu-reperes-1572.webp 1572w"
-                  sizes="(min-width: 1280px) 33vw, (min-width: 1024px) 55vw, 100vw"
-                  width="1572"
-                  height="1077"
-                  fetchpriority="high"
-                  alt="La carte vue du ciel, avec les repères de plusieurs projets."
-                >
-                <span class="home-map-ping" aria-hidden="true" />
+                <div class="home-map-image">
+                  <img
+                    src="/macomisyon/apercu-reperes-786.webp"
+                    srcset="/macomisyon/apercu-reperes-786.webp 786w, /macomisyon/apercu-reperes-1572.webp 1572w"
+                    sizes="(min-width: 1280px) 33vw, (min-width: 1024px) 55vw, 100vw"
+                    width="1572"
+                    height="1077"
+                    fetchpriority="high"
+                    alt="La carte vue du ciel, avec les repères de plusieurs projets."
+                  >
+                  <span class="home-map-ping" aria-hidden="true" />
+                </div>
               </div>
               <div class="home-map-copy">
                 <h2 id="home-map-title">Mes projets sont cachés sur cette carte</h2>
@@ -163,10 +165,10 @@ useHead({
 
 <style scoped>
 .map-credits summary::-webkit-details-marker { display: none; }
+.home-map-frame { container-type: inline-size; }
 /* Same frame, ink and yellow as the panels inside the map. */
 .home-map {
   display: block;
-  container-type: inline-size;
   margin-right: 6px;
   border: 3px solid #ffcf43;
   background: #1a302a;
@@ -201,6 +203,7 @@ useHead({
 .home-map-name i { font-style: normal; color: #f6edce; }
 .home-map-new { padding: 5px 9px; background: #ffcf43; color: #1a302a; font-size: 12px; font-weight: 700; line-height: 1.3; }
 .home-map-view { position: relative; overflow: hidden; background: #a5ccb9; }
+.home-map-image { position: relative; }
 .home-map-view img { display: block; width: 100%; height: auto; }
 /* Sits on the yellow parcel marker drawn in the image. */
 .home-map-ping {
@@ -219,7 +222,7 @@ useHead({
   to { transform: scale(2); opacity: 0; }
 }
 .home-map-copy { padding: 18px 14px 14px; }
-.home-map-copy h2 { margin: 0 0 7px; font-size: clamp(25px, 9.2cqi, 32px); text-wrap: balance; }
+.home-map-copy h2 { margin: 0 0 7px; font-size: clamp(25px, 8.7cqi, 32px); text-wrap: balance; }
 .home-map-copy p { margin: 0 0 16px; font-size: 15px; font-weight: 400; line-height: 1.45; color: #f0e9ce; }
 .home-map-action {
   display: flex;
@@ -235,9 +238,12 @@ useHead({
 .home-map:hover .home-map-action { background: #ffe593; }
 @container (min-width: 600px) {
   .home-map-spread { display: grid; grid-template-columns: 3fr 2fr; }
-  .home-map-copy { display: flex; flex-direction: column; justify-content: center; padding: 24px; }
-  .home-map-copy h2 { margin-bottom: 12px; font-size: clamp(32px, 5cqi, 44px); }
-  .home-map-copy p { margin-bottom: 24px; font-size: 16px; }
+  /* The image fills the row; its marker halo scales with it. */
+  .home-map-view { min-height: 41cqi; }
+  .home-map-image { position: absolute; left: 50%; height: 100%; aspect-ratio: 1572 / 1077; translate: -50%; }
+  .home-map-copy { display: flex; flex-direction: column; justify-content: center; padding: 18px; }
+  .home-map-copy h2 { margin-bottom: 10px; font-size: clamp(28px, 4.6cqi, 44px); }
+  .map-credits { right: calc(40% + 10px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-map { transition: none; }
