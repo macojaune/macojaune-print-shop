@@ -2,7 +2,13 @@
 
 État local du 23 octobre 2026, sur `feat/jarry-relief`, à partir de `fbe7a2b`. Les lieux sont des scénographies de projets ; leur implantation ne désigne pas les occupants réels des bâtiments OSM. La présentation plate, le relief terrestre, les rues et la végétation sont conservés.
 
-## Implantations intégrées
+## Slop ou Pwòp au giratoire de La Jaille
+
+Le mur fictif se trouve à `x = -35.55, z = -79.75` (16.2543281, −61.5711525), à 68 m au sud-ouest du repère du giratoire. La palissade longe la voie rapide sur son bord nord, avec une rotation de 0,12 radian. Dans la miniature, son emprise laisse 4,1 m jusqu’au bord de la chaussée et plus de 27 m jusqu’aux barrières. Aucun bâtiment n’est remplacé.
+
+Le panneau et les dix affiches partagent une texture. Les affiches sont des plans distincts regroupés pour le rendu. Le mur est statique. Comme MAGGMA Studio, Slop ou Pwòp est nommé directement sur la carte et dans le carnet. Seul le lien de la fiche ouvre [le jeu](https://slop.marvinl.com) dans un nouvel onglet.
+
+## Implantations intégrées en octobre
 
 | Projet | Implantation dans la scène (X, Z) | Représentation et accès |
 | --- | --- | --- |

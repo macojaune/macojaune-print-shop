@@ -13,6 +13,7 @@ const paths: Record<string, string> = {
   camera: 'M3 7h5l2-3h5l2 3h4v13H3V7Zm13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   car: 'M3 11l2-6h14l2 6v8H3v-8Zm0 0h18M7 19v2m10-2v2M6 15h2m8 0h2',
   volcano: 'm2 21 7-12 3 2 3-2 7 12H2Zm10-15V2M7 6 5 4m12 2 2-2',
+  billboard: 'M2 3h20v13H2ZM7 16v5m10-5v5M6 12l4-4 3 3 3-3 2 2',
   drum: 'M3 8c0-2 4-4 9-4s9 2 9 4-4 4-9 4-9-2-9-4Zm0 0v10c0 2 4 4 9 4s9-2 9-4V8M7 12v8m5-8v10m5-10v8',
   external: 'M14 3h7v7m0-7L10 14M10 5H3v16h16v-7',
   arrow: 'M5 12h14m-6-6 6 6-6 6',

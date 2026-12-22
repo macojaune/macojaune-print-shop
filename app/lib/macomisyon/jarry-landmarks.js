@@ -3,9 +3,10 @@ import { createScoloLandmark } from './landmarks/scolo.js'
 import { createKokoloLandmark } from './landmarks/kokolo.js'
 import { createMaggmaLandmark } from './landmarks/maggma.js'
 import { createOmaslaLandmark } from './landmarks/omasla.js'
+import { createSlopLandmark } from './landmarks/slop-ou-pwop.js'
 import { parkOnTerrain, seatOnTerrain } from './landmarks/placement.js'
 
-const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark }
+const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark, 'slop-ou-pwop': createSlopLandmark }
 
 /** Additional authored places, separate from the four original project plinths. */
 export function createJarryLandmarks(sites) {
@@ -25,8 +26,8 @@ export function createJarryLandmarks(sites) {
     group.add(model.group)
     const target = new THREE.Vector3(site.x, base, site.z)
     targets[id] = target
-    markers.push({ id, position: target.clone().add(new THREE.Vector3(0, model.markerHeight, 0)), selectedOnly: isCar, labelOffset: isCar ? 32 : 0 })
-    focusWidths[id] = isCar ? 4 : 8
+    markers.push({ id, position: target.clone().add(new THREE.Vector3(0, model.markerHeight, 0)), selectedOnly: isCar, labelOffset: model.labelOffset ?? (isCar ? 32 : 0) })
+    focusWidths[id] = model.focusWidth ?? (isCar ? 4 : 8)
     locations[id] = { x: site.x, y: base, z: site.z, angle: site.angle || 0, footprint: model.footprint }
     const bounds = new THREE.Box3().setFromObject(model.group)
     const size = bounds.getSize(new THREE.Vector3()), centre = bounds.getCenter(new THREE.Vector3())
@@ -47,6 +48,7 @@ export function createJarryLandmarks(sites) {
     triangles += (object.geometry.index?.count || object.geometry.attributes.position.count) / 3
   })
   let disposed = false
+  const textures = new Set([...materials].map(material => material.map).filter(Boolean))
   return {
     group, markers, targets, pickables, focusWidths,
     counts: { places: Object.keys(sites).length, meshes, triangles, geometries: geometries.size, materials: materials.size, locations },
@@ -54,6 +56,7 @@ export function createJarryLandmarks(sites) {
       if (disposed) return
       disposed = true
       geometries.forEach(geometry => geometry.dispose())
+      textures.forEach(texture => texture.dispose())
       materials.forEach(material => material.dispose())
       group.removeFromParent()
       group.clear()
