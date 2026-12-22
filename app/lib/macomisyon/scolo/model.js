@@ -1,13 +1,10 @@
-// Shared weapon progression for live encounters and local DEV simulations.
-export const weapons = Object.freeze([
-  Object.freeze({ id: 'sandale', label: 'Sandale', with: 'à la Sandale', room: 'Le salon' }),
-  Object.freeze({ id: 'coutelas', label: 'Coutelas', with: 'au Coutelas', room: 'La cuisine' }),
-  Object.freeze({ id: 'digrain', label: 'Digrain', with: 'au Digrain', room: 'La galerie' }),
-]);
-
-const storageKey = id => `macomisyon-scolo-v2:${id}`;
-const ids = new Set(weapons.map(weapon => weapon.id));
-
+// Only these two stations can be named before the source has unlocked a game.
+export const weapons = [
+  { id: 'sandale', label: 'Sandale', room: 'Le salon' },
+  { id: 'coutelas', label: 'Coutelas', room: 'La cuisine' },
+]
+const stations = [...weapons.map(item => item.id), 'secret']
+const storageKey = id => `macomisyon-scolo-v3:${id}`
 function browserStorage() {
   try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
 }
@@ -16,27 +13,27 @@ export function createScoloStore({ storage = browserStorage() } = {}) {
   const used = new Set();
   function restore() {
     try {
-      for (const weapon of weapons) if (storage?.getItem(storageKey(weapon.id)) === '1') used.add(weapon.id);
+      for (const id of stations) if (storage?.getItem(storageKey(id)) === '1') used.add(id);
     } catch { /* Local progress also works when storage is unavailable. */ }
   }
   function persist() {
     try {
-      for (const weapon of weapons) {
-        if (used.has(weapon.id)) storage?.setItem(storageKey(weapon.id), '1');
-        else storage?.removeItem?.(storageKey(weapon.id));
+      for (const id of stations) {
+        if (used.has(id)) storage?.setItem(storageKey(id), '1');
+        else storage?.removeItem?.(storageKey(id));
       }
     } catch { /* Keep the state in memory. */ }
   }
   function snapshot() {
-    const completed = weapons.filter(weapon => used.has(weapon.id)).map(weapon => weapon.id);
-    return { completed, ready: completed.length === weapons.length };
+    const completed = stations.filter(id => used.has(id));
+    return { completed, ready: completed.length === stations.length };
   }
   return {
     getState() { restore(); return snapshot(); },
-    /** Records a real kill with this weapon. Repeated kills change nothing. */
+    /** Only the DEV panel writes local simulations. */
     validate(id) {
       restore();
-      if (!ids.has(id)) return snapshot();
+      if (!stations.includes(id)) return snapshot();
       used.add(id);
       persist();
       return snapshot();
@@ -50,22 +47,21 @@ export function createScoloStore({ storage = browserStorage() } = {}) {
   };
 }
 
-// Scolo reports the latest use of each weapon. With a campaign start, only
-// weapons used on or after that instant count; an invalid start is ignored.
-export function encountersSince(encounters, start) {
-  if (!Array.isArray(encounters)) return encounters;
-  const since = Date.parse(start);
-  if (!start || !Number.isFinite(since)) return encounters;
-  return encounters.filter(encounter => Date.parse(encounter?.occurredAt) >= since);
+// The Nuxt endpoint allowlists game IDs. No name or game URL for the cupboard
+// belongs in the client bundle. Its mesh uses an internal station key.
+export function stationFor(id) {
+  return weapons.some(weapon => weapon.id === id) ? id : 'secret'
 }
 
-// A missing feed is different from a valid feed with no encounters yet.
-// Never merge real encounters with the browser's development simulation.
-export function scoloStateFromEncounters(encounters) {
-  if (!Array.isArray(encounters)) return null;
-  const store = createScoloStore({ storage: null });
-  for (const encounter of encounters) {
-    if (Number.isFinite(Date.parse(encounter?.occurredAt))) store.validate(encounter.weapon);
-  }
-  return store.getState();
+export function scoloState(feed) {
+  const completed = feed?.games.map(game => stationFor(game.id)) ?? []
+  return { completed, ready: stations.every(id => completed.includes(id)) }
+}
+
+// Count local calendar boundaries, including a midnight just minutes ago.
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guadeloupe' })
+export function daysWithoutScolo(lastEncounterAt, now = Date.now()) {
+  const at = Date.parse(lastEncounterAt)
+  if (!Number.isFinite(at) || at > now) return null
+  return (Date.parse(localDay.format(now)) - Date.parse(localDay.format(at))) / 86400000
 }

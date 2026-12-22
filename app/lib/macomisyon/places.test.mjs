@@ -174,7 +174,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     useRoute: () => route,
     useRuntimeConfig: () => ({ public: { macomisyonDevTools: devTools } }),
     $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot()
-      : path === '/api/macomisyon/bank' ? readBank() : { encounters: [] },
+      : path === '/api/macomisyon/bank' ? readBank() : { games: [] },
     useRouter: () => ({ push: navigate, replace: navigate }),
   })
   const app = h.renderer.createApp(page)

@@ -84,11 +84,12 @@ try {
     await page.locator('.return').click()
     await page.locator('a[href$="lieu=maison"]').click()
     await check(page, width + '-maison')
-    const feed = await page.request.get(new URL('/api/macomisyon/encounters', map).href)
+    const feed = await page.request.get(new URL('/api/macomisyon/house', map).href)
     if (feed.ok()) {
-      const completed = new Set((await feed.json()).encounters.map(item => item.weapon))
+      const completed = new Set((await feed.json()).games.map(item => item.id))
       assert.equal(await page.locator('[data-state=completed]').count(), completed.size)
-      assert.equal(await page.locator('summary').count(), 3)
+      assert.equal(await page.locator('summary').count(), completed.has('digrain') ? 3 : 2)
+      if (!completed.has('digrain')) assert.doesNotMatch(await page.content(), /digrain/i)
     } else {
       assert.match(await page.locator('main').innerText(), /Rencontres Scolo indisponibles/i)
       assert.equal(await page.locator('.depot-repair-count').count(), 0)
@@ -220,7 +221,7 @@ try {
     }
     await room.locator('.depot-dock-actions button').first().tap()
     await room.locator('.depot-inventory button').last().tap()
-    const back = room.getByRole('button', { name: 'Toutes les Komisyon' })
+    const back = room.getByRole('button', { name: selector === '.scolo-house' ? 'Tous les mini-jeux' : 'Toutes les Komisyon' })
     await back.waitFor()
     const content = room.locator('.depot-panel-content')
     assert.equal(await content.evaluate(el => el.scrollTop), 0, name + ' · mission')
