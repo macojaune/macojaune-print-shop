@@ -4,7 +4,7 @@ import { describePlaces, journalPath, journalPlace, journalUrl, places, placeSta
 import { bankProgress, createBankStore, isBankDemo } from '../../lib/macomisyon/bank/model.js'
 import { devToolsFlag } from '../../lib/macomisyon/dev-tools.js'
 import { createStore, initialState } from '../../lib/macomisyon/depot/model.js'
-import { scoloStateFromEncounters } from '../../lib/macomisyon/scolo/model.js'
+import { scoloState, daysWithoutScolo } from '../../lib/macomisyon/scolo/model.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
 const route = useRoute()
@@ -16,9 +16,9 @@ const { data } = await useAsyncData('journal-' + (interior || 'lieux'), async ()
   const options = { timeout: 8000, retry: 0 }
   const [depot, house, bank] = await Promise.all([
     interior && interior !== 'depot-q' ? null : $fetch('/api/macomisyon/depot-q', options).catch(() => null),
-    interior && interior !== 'scolo' ? null : $fetch('/api/macomisyon/encounters', options)
-      .then(result => ({ state: scoloStateFromEncounters(result?.encounters), status: 200 }))
-      .catch(error => ({ state: null, status: error.statusCode || 502 })),
+    interior && interior !== 'scolo' ? null : $fetch('/api/macomisyon/house', options)
+      .then(feed => ({ feed, days: daysWithoutScolo(feed.lastEncounterAt) }))
+      .catch(() => null),
     interior && interior !== 'bank' ? null : $fetch('/api/macomisyon/bank', options).catch(() => null),
   ])
   return { depot, house, bank }
@@ -31,7 +31,7 @@ const bank = computed(() => bankProgress(data.value.bank, demoBank.value))
 const world = computed(() => describePlaces({
   bankUnlocked: bank.value.state.completed.includes('curiosity'),
   depotRepaired: depot.value?.repaired,
-  houseReady: data.value.house?.state?.ready,
+  houseReady: scoloState(data.value.house?.feed).ready,
 }))
 const door = computed(() => journalPlace(world.value, lieu.value))
 useSeoMeta({
@@ -69,7 +69,7 @@ onMounted(() => {
           v-if="door.interior === 'depot-q'" :state="depot"
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
-        <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :state="data.house.state" :status="data.house.status" />
+        <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :feed="data.house?.feed" :days="data.house?.days" />
         <template v-else-if="door.interior === 'bank'">
           <div class="curiosity">
             <h2 v-if="!door.available">Lever le rideau</h2>

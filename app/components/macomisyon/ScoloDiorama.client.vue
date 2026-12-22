@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import GameIcon from './GameIcon.vue'
 
 const props = defineProps({
+  games: { type: Array, required: true },
   completed: { type: Array, default: () => [] },
   paused: { type: Boolean, default: false },
   selected: { type: String, default: null },
@@ -10,10 +12,17 @@ const emit = defineEmits(['select', 'ready', 'error'])
 const canvas = ref(null)
 const markers = ref([])
 const available = ref(false)
-const names = { sandale: 'Sandale', coutelas: 'Coutelas', digrain: 'Digrain' }
-const houseDescription = computed(() => props.completed.length === 3
-  ? 'Maison créole en coupe. Tout est emballé, un panneau À louer est planté dans la cour et le camion attend. Les scolos assiègent la maison.'
-  : 'Maison créole en coupe envahie de scolos : le salon, la cuisine et la galerie. ' + props.completed.length + ' arme sur 3 utilisée.')
+const stations = computed(() => markers.value.flatMap(marker => {
+  const item = props.games.find(game => game.id === marker.id)
+  return item && marker.visible ? [{ ...marker, ...item }] : []
+}))
+const burst = ref(null)
+let timer
+function squash(point) {
+  clearTimeout(timer)
+  burst.value = { ...point, time: performance.now() }
+  timer = setTimeout(() => { burst.value = null }, 600)
+}
 let world
 let panelObserver
 let panel
@@ -48,6 +57,7 @@ onMounted(async () => {
       onMarkers: value => { markers.value = value },
       onSelect: id => emit('select', id),
       onAvailability: availability,
+      onSquash: squash,
     })
     panelObserver = new ResizeObserver(frameStation)
     panelObserver.observe(canvas.value)
@@ -59,7 +69,7 @@ onMounted(async () => {
     if (alive) availability(false)
   }
 })
-onBeforeUnmount(() => { alive = false; panelObserver?.disconnect(); world?.dispose() })
+onBeforeUnmount(() => { alive = false; clearTimeout(timer); panelObserver?.disconnect(); world?.dispose() })
 defineExpose({
   zoomBy: factor => world?.zoomBy(factor),
   resetView: () => world?.resetView(),
@@ -69,36 +79,63 @@ defineExpose({
 
 <template>
   <div class="scolo-diorama">
-    <canvas ref="canvas" aria-label="Maison envahie de scolos, en 3D" role="img" :aria-description="houseDescription" />
+    <canvas ref="canvas" role="img" aria-label="Maison créole en coupe. Des scolos courent entre la sandale au sol et le coutelas sur la table." />
     <template v-if="available">
       <button
-        v-for="marker in markers" v-show="marker.visible && (!selected || selected === marker.id)" :key="marker.id" type="button"
-        class="scolo-marker" :class="{ chosen: selected === marker.id, packed: completed.includes(marker.id) }"
-        :data-station="marker.id" :style="{ left: marker.x + 'px', top: marker.y + 'px' }"
-        :aria-label="names[marker.id] + (completed.includes(marker.id) ? ', arme utilisée' : ', à venir')"
+        v-for="marker in stations" v-show="!paused" :key="marker.id" type="button"
+        class="scolo-marker" :class="{ unlocked: marker.unlocked }"
+        :data-station="marker.id"
+        :style="{ left: marker.x + 'px', top: marker.y + 'px' }"
+        :aria-label="marker.label + (marker.unlocked === null ? ', données indisponibles' : marker.unlocked ? ', mini-jeu débloqué' : ', mini-jeu verrouillé')"
         @click="emit('select', marker.id)"
       >
-        <span class="scolo-marker-code" aria-hidden="true">{{ completed.includes(marker.id) ? '✓' : '?' }}</span>
-        <span class="scolo-marker-name">{{ names[marker.id] }}</span>
+        <span class="tag">
+          <GameIcon :name="marker.unlocked === null ? 'arcade' : marker.unlocked ? 'check' : 'lock'" :size="19" />
+          {{ marker.label }}
+        </span>
       </button>
+      <button type="button" class="squash" @click="world?.squashOne()">Écraser un scolo pour rire</button>
+      <span v-if="burst" :key="burst.time" class="burst" :style="{ left: burst.x + 'px', top: burst.y + 'px' }" role="status">Paf !</span>
     </template>
   </div>
 </template>
 
 <style scoped>
-.scolo-diorama { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: #e9dfc8; isolation: isolate; }
-.scolo-diorama canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-.scolo-marker { position: absolute; z-index: 1; transform: translate(-50%, -100%); display: flex; align-items: center; min-height: 44px; gap: 3px; padding: 5px; border: 0; background: transparent; color: #173d38; cursor: pointer; font: 700 12px/1 system-ui, sans-serif; }
-.scolo-marker::after { position: absolute; content: ''; width: 2px; height: 8px; background: #264e45; left: 50%; bottom: 0; }
-.scolo-marker-code, .scolo-marker-name { display: grid; place-items: center; height: 27px; border: 1.5px solid #24493e; border-radius: 4px; box-shadow: 0 2px 0 #24493e; }
-.scolo-marker-code { min-width: 27px; background: #ffd35c; }
-.scolo-marker-name { padding: 0 6px; background: #fff6d4; }
-.scolo-marker.packed .scolo-marker-code { background: #306b58; color: #fff9dd; }
-.scolo-marker.chosen .scolo-marker-name, .scolo-marker:hover .scolo-marker-name { background: #223f3a; color: #fff7d2; }
+.scolo-diorama { position: relative; flex: 1; width: 100%; min-height: 0; overflow: hidden; isolation: isolate; }
+.scolo-diorama canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.scolo-marker {
+  position: absolute; z-index: 1; transform: translate(-50%, -100%); display: grid; place-items: start center;
+  min-height: 44px; padding: 0 0 12px; border: 0; background: transparent; color: #172f2c; cursor: pointer;
+}
+.scolo-marker::after {
+  position: absolute; content: ''; width: 12px; height: 12px; background: var(--tag, #fff5d9); left: calc(50% - 6px);
+  bottom: 7px; transform: rotate(45deg); border: solid #182e27; border-width: 0 2px 2px 0;
+}
+.tag {
+  display: flex; align-items: center; gap: 5px; background: var(--tag, #fff5d9); padding: 4px 8px 4px 4px;
+  border: 2px solid #182e27; border-radius: 5px; box-shadow: 0 3px 0 #182e27, 0 5px 8px #2c201950;
+  font: 700 14px/1 'Space Grotesk', sans-serif;
+}
+.unlocked { --tag: #ffce35; }
+.tag svg { padding: 2px; width: 21px; height: 21px; stroke-width: 2.4; }
+.unlocked svg { background: #182e27; color: #fff8cc; stroke-width: 3.2; border-radius: 50%; }
+.scolo-marker:hover { --tag: white; }
 .scolo-marker:focus-visible { outline: 3px solid #6e3429; outline-offset: 1px; border-radius: 5px; }
-@media (max-width: 540px) {
-  .scolo-marker { min-width: 44px; justify-content: center; padding: 3px; }
-  .scolo-marker-code { min-width: 29px; height: 29px; }
-  .scolo-marker-name { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.squash { position: absolute; bottom: 10px; left: 10px; min-height: 44px; background: #1a302a; padding: 5px 9px; }
+.squash:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
+.burst {
+  pointer-events: none; position: absolute; transform: translate(-50%, -80%) rotate(-12deg); color: #fff2b5;
+  font: 400 38px/1 Tanker, sans-serif; -webkit-text-stroke: 4px #482733; paint-order: stroke fill; text-shadow: 2px 4px #cb3d24;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .burst { animation: pop .6s ease-out; }
+  @keyframes pop {
+    0% { transform: translate(-50%, -40%) scale(.25); }
+    30% { transform: translate(-50%, -110%) scale(1.25) rotate(-17deg); }
+    100% { transform: translate(-50%, -145%) rotate(-10deg); opacity: 0; }
+  }
+}
+@media (max-width: 360px) {
+  .tag { font-size: 13px; padding-right: 5px; gap: 3px; }
 }
 </style>
