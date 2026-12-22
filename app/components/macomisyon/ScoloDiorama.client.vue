@@ -85,7 +85,7 @@ defineExpose({
         v-for="marker in stations" v-show="!paused" :key="marker.id" type="button"
         class="scolo-marker" :class="{ unlocked: marker.unlocked }"
         :data-station="marker.id"
-        :style="{ left: marker.x + 'px', top: marker.y + 'px' }"
+        :style="{ left: marker.x + 'px', top: marker.y + 'px', '--arrow': marker.arrow + 'px' }"
         :aria-label="marker.label + (marker.unlocked === null ? ', données indisponibles' : marker.unlocked ? ', mini-jeu débloqué' : ', mini-jeu verrouillé')"
         @click="emit('select', marker.id)"
       >
@@ -108,7 +108,7 @@ defineExpose({
   min-height: 44px; padding: 0 0 12px; border: 0; background: transparent; color: #172f2c; cursor: pointer;
 }
 .scolo-marker::after {
-  position: absolute; content: ''; width: 12px; height: 12px; background: var(--tag, #fff5d9); left: calc(50% - 6px);
+  position: absolute; content: ''; width: 12px; height: 12px; background: var(--tag, #fff5d9); left: calc(50% - 6px + var(--arrow));
   bottom: 7px; transform: rotate(45deg); border: solid #182e27; border-width: 0 2px 2px 0;
 }
 .tag {

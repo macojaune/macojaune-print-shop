@@ -37,6 +37,7 @@ const games = computed(() => scoloGames(props.feed, props.feed && scoloState(pro
 <style scoped src="~/assets/css/macomisyon-interior.css" />
 <style scoped>
 .journal-project { max-width: 640px; }
+.journal-project .scoreboard { --tile: clamp(42px, 13vw, 68px); }
 h2, h3, summary span { font: 400 32px/1 Tanker, sans-serif; }
 h2, h3 { margin: 24px 0 12px; }
 .depot-action { margin: 18px 0 22px; }

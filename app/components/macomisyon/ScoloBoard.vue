@@ -73,7 +73,7 @@ const digits = computed(() => props.days === null ? '' : String(props.days).padS
 .day-counter + .betting { border-top: 1px solid #fff3cc4a; padding-top: 7px; margin-top: 8px; }
 .betting > div + div { border-left: 1px solid #fff3cc4a; padding-left: 14px; }
 .betting strong { display: block; font-size: 14px; color: #ffda5c; }
-@media (max-height: 680px), (max-width: 360px) {
+@media (max-height: 680px), (max-width: 390px) and (max-height: 760px), (max-width: 360px) {
   .scoreboard { --tile: 44px; padding: 6px 15px; border-width: 4px; min-width: min(260px, 96%); }
   .betting { font-size: 11px; gap: 9px; }
   .betting strong { font-size: 13px; }
