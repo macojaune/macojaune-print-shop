@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { tileTerrain } from './jarry-terrain-tiles.js'
 import { geography, METRES_PER_UNIT, PROJECT_SITES, WORLD_BOUNDS } from './jarry-geography.js'
 import { DRY_SURFACE_LIFTS, ROAD_SURFACE_LIFT as ROAD_Y, elevationMetadata, groundHeight, terrainSegmentStops } from './jarry-elevation.js'
 import { roadRibbonGeometry } from './jarry-roads.js'
@@ -245,12 +245,8 @@ export function createJarryTerrain({ scene, mesh, batch, palette }) {
     if (!geometry) return
     const key = `${color}:${castShadow}`
     if (!groups.has(key)) groups.set(key, { color, castShadow, geometries: [] })
-    // ShapeGeometry is indexed, ExtrudeGeometry is not. Normalize before merging.
-    const normalized = geometry.index ? geometry.toNonIndexed() : geometry
-    if (normalized !== geometry) geometry.dispose()
-    normalized.deleteAttribute('uv')
-    normalized.clearGroups()
-    groups.get(key).geometries.push(normalized)
+    geometry.deleteAttribute('uv')
+    groups.get(key).geometries.push(geometry)
   }
 
   function reserved(x, z, radius = 0) {
@@ -377,15 +373,13 @@ export function createJarryTerrain({ scene, mesh, batch, palette }) {
     counts.trees++
   }
 
-  for (const { color, castShadow, geometries } of groups.values()) {
-    const merged = mergeGeometries(geometries, false)
-    for (const geometry of geometries) geometry.dispose()
-    if (!merged) throw new Error('Impossible de fusionner une couche du terrain de Jarry.')
-    const surface = mesh(merged, color, null, scene)
+  for (const { geometry, castShadow } of tileTerrain([...groups.values()])) {
+    const surface = mesh(geometry, 0xffffff, null, scene, { vertexColors: true })
     surface.castShadow = castShadow
     surface.receiveShadow = true
     counts.mergedMeshes++
   }
+  for (const { geometries } of groups.values()) for (const geometry of geometries) geometry.dispose()
 
   // The source always contains primary roads. Keep the fallback on an existing road too.
   if (!trafficPoints) trafficPoints = roadPoints(geography.roads.find(road => road.points.length > 1))

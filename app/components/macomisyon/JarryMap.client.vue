@@ -8,7 +8,7 @@
       aria-label="Monde à explorer en 3D. Faites glisser pour explorer, pincez pour zoomer. Au clavier, utilisez les flèches, plus, moins et la touche Début."
     />
     <div class="jarry-map__streets" aria-hidden="true">
-      <span v-for="street in streets" :key="street.id" class="jarry-street" :style="{ left: `${street.x}px`, top: `${street.y}px`, transform: `translate(-50%, -50%) rotate(${street.angle}deg)` }">{{ street.name }}</span>
+      <span v-for="street in streets" :key="street.id" class="jarry-street" :style="{ transform: `translate(${street.x}px, ${street.y}px) translate(-50%, -50%) rotate(${street.angle}deg)` }">{{ street.name }}</span>
     </div>
     <div class="jarry-map__labels" :aria-hidden="!active">
       <template v-for="marker in markers" :key="marker.id">
@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
 import { places } from '../../lib/macomisyon/places.js'
 
@@ -55,8 +55,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'ready', 'error'])
 const surface = ref(null)
-const markers = ref([])
-const streets = ref([])
+const markers = shallowRef([])
+const streets = shallowRef([])
 const placesById = Object.fromEntries(places.map(place => [place.id, place]))
 const isAvailable = id => id === 'memebank' ? props.bankState?.completed?.includes('curiosity') : placesById[id]?.available
 let world = null
@@ -66,7 +66,7 @@ let unmounted = false
 // never also selects it. Keyboard activation still uses the native button.
 const selectMarker = (event, id) => { if (event.detail === 0 || !world) emit('select', id) }
 
-const markerStyle = marker => ({ left: `${marker.x}px`, top: `${marker.y}px` })
+const markerStyle = marker => ({ transform: `translate(${marker.x}px, ${marker.y}px) translate(-50%, -100%)` })
 
 onMounted(async () => {
   try {
@@ -120,7 +120,7 @@ defineExpose({
 <style scoped>
 .jarry-map, .jarry-map__surface, .jarry-map__labels, .jarry-map__streets { position: absolute; inset: 0; }
 .jarry-map__streets { pointer-events: none; overflow: hidden; }
-.jarry-street { position: absolute; max-width: 175px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #2c3f38; font-size: 11px; font-weight: 600; line-height: 1.5; text-shadow: 0 1px 2px #f5efdd, 1px 0 2px #f5efdd, -1px 0 2px #f5efdd, 0 -1px 2px #f5efdd; }
+.jarry-street { position: absolute; top: 0; left: 0; max-width: 175px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #2c3f38; font-size: 11px; font-weight: 600; line-height: 1.5; text-shadow: 0 1px 2px #f5efdd, 1px 0 2px #f5efdd, -1px 0 2px #f5efdd, 0 -1px 2px #f5efdd; }
 .jarry-map { touch-action: none; overflow: hidden; isolation: isolate; }
 .jarry-map__surface { touch-action: none; cursor: grab; }
 .jarry-map__surface:active { cursor: grabbing; }
@@ -128,7 +128,7 @@ defineExpose({
 .jarry-map__surface :deep(canvas) { display: block; width: 100%; height: 100%; }
 .jarry-map__labels { pointer-events: none; }
 .jarry-marker {
-  position: absolute; transform: translate(-50%, -100%); display: grid; place-items: center;
+  position: absolute; top: 0; left: 0; display: grid; place-items: center;
   width: 46px; height: 46px; padding: 0; border: 2px solid #365b54; border-radius: 3px;
   background: #f1ebd3; color: #173b3c; box-shadow: 2px 3px 0 #365b54;
   cursor: pointer; pointer-events: auto; font-family: inherit;
