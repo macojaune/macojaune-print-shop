@@ -22,7 +22,6 @@ const stripeWebhookSecret =
 const generatedWatchIgnores = [
   "**/assets/photo-originals/**",
   "**/generated/**",
-  "**/public/admin/**",
   "**/public/derived/**",
 ]
 
@@ -34,6 +33,9 @@ export default defineNuxtConfig({
     },
   },
   runtimeConfig: {
+    scoloOrigin: '',
+    // ISO instant from which Scolo weapon uses count for the house (NUXT_SCOLO_CAMPAIGN_START).
+    scoloCampaignStart: '',
     stripe: {
       key: stripeSecretKey,
       webhookSecret: stripeWebhookSecret,
@@ -60,7 +62,10 @@ export default defineNuxtConfig({
       serverURL: '',
       mediaBaseUrl: process.env.NUXT_PUBLIC_MEDIA_BASE_URL || process.env.R2_PUBLIC_BASE_URL || assetBaseUrl,
       siteUrl,
+      quilivreouOrigin: 'https://quilivreou.fr',
       assetBaseUrl,
+      // Shows the Maco'misyon simulation panel. Enabled on DEV only, never in production.
+      macomisyonDevTools: false,
     }
   },
   modules: [

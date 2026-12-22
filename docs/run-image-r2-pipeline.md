@@ -1,23 +1,19 @@
 # Run Image R2 Pipeline
 
-This repo now uses a Cloudflare R2-backed run-image flow for Tina uploads and run-catalog delivery. Canonical run-image references are `/media/runs/*`; legacy `/pictures/*` run refs are migration input only, not a supported runtime fallback.
+This repo now uses a Cloudflare R2-backed run-image flow for run-catalog imports and delivery. Canonical run-image references are `/media/runs/*`; legacy `/pictures/*` run refs are migration input only, not a supported runtime fallback.
 
 ## Canonical Asset Model
 
-- Tina stores run images as canonical references under `/media/runs/<asset-id>`.
+- Run content stores images as canonical references under `/media/runs/<asset-id>`.
 - Uploaded masters go to the private R2 prefix `masters/runs/<asset-id>/`.
 - Public derivatives go to the public R2/CDN prefix `pictures/runs/<asset-id>/` by default.
 - A public manifest is written to `manifests/runs/<asset-id>.json`.
 
 ## Runtime Flow
 
-1. Tina uploads through the custom media store in [`tina/r2-media-store.ts`](/Users/marvinl/Documents/DEV/macojaune-web/tina/r2-media-store.ts).
-2. Nuxt receives the file through:
-   - [`server/api/media/upload.post.ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/api/media/upload.post.ts)
-   - [`server/api/media/list.get.ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/api/media/list.get.ts)
-   - [`server/api/media/delete.delete.ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/api/media/delete.delete.ts)
-3. The R2 utility in [`server/utils/r2-images.ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/utils/r2-images.ts) uploads the master, generates derivatives, uploads the derivative set, and writes the manifest.
-4. The canonical route [`server/routes/media/runs/[...assetId].ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/routes/media/runs/[...assetId].ts) redirects `/media/runs/<asset-id>` to the best preview derivative.
+1. New run images are imported with the repository scripts (`npm run import:series`, `npm run upload:pictures`); there is no CMS upload path since TinaCMS was removed.
+2. At runtime, [`server/utils/r2-images.ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/utils/r2-images.ts) reads the public manifests from R2.
+3. The canonical route [`server/routes/media/runs/[...assetId].ts`](/Users/marvinl/Documents/DEV/macojaune-web/server/routes/media/runs/[...assetId].ts) redirects `/media/runs/<asset-id>` to the best preview derivative.
 
 ## Build Flow
 
@@ -28,7 +24,7 @@ This repo now uses a Cloudflare R2-backed run-image flow for Tina uploads and ru
 
 ## Required Environment
 
-Set these for deploy and for any environment that needs Tina upload or R2-backed image resolution:
+Set these for deploy and for any environment that needs R2 imports or R2-backed image resolution:
 
 ```bash
 R2_ACCOUNT_ID=
@@ -54,4 +50,4 @@ R2_MANIFEST_PREFIX=manifests/runs
 
 - The 7-series run catalog was backfilled to canonical `/media/runs/*` refs on 2026-03-27.
 - Existing run content should now validate only against `/media/runs/*`; local `/pictures/*` run refs are considered invalid after cutover.
-- New Tina uploads continue to use the same R2 manifest contract.
+- New imports continue to use the same R2 manifest contract.

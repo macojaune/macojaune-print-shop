@@ -1,0 +1,73 @@
+// Outside, visitors recognise places by their shape and clues. Project names
+// belong to the interior reveal, except MAGGMA Studio and Slop ou Pwòp.
+/**
+ * @typedef {Object} Place
+ * @property {string} id
+ * @property {string} icon
+ * @property {string} name
+ * @property {string} description
+ * @property {boolean} [available]
+ * @property {string} [interior]
+ * @property {string} [enterLabel]
+ * @property {'discovery'|'external'} [kind]
+ * @property {'selected'} [markerMode]
+ * @property {string} [externalUrl]
+ * @property {string} [externalLabel]
+ * @property {string} [externalStatus]
+ */
+
+/** @type {Place[]} */
+export const places = [
+  { id: 'memebank', interior: 'bank', enterLabel: 'Entrer dans la banque', icon: 'bank', name: 'La banque', description: 'Des colonnes, un rideau fermé. Derrière cette façade très sérieuse, on protège quelque chose… mais quoi ?', available: false },
+  { id: 'quilivreou', interior: 'depot-q', enterLabel: 'Entrer au dépôt', icon: 'parcel', name: 'Le hangar', description: 'Des colis attendent derrière la porte. Un gyrophare tourne encore. Tu peux entrer.', available: true },
+  { id: 'shootareas', icon: 'camera', name: 'La maison sur l’eau', description: 'Une terrasse face à la mer. Derrière les vitres, on devine un studio. La porte est encore fermée.', available: false },
+  { id: 'zikak', icon: 'lock', name: 'L’atelier', description: 'De la lumière filtre sous le rideau. Quelque chose se prépare ici, mais il faudra revenir.', available: false },
+  { id: 'kokolo', kind: 'discovery', markerMode: 'selected', icon: 'car', name: 'La voiture à l’écart', description: 'Une voiture garée à l’écart.' },
+  { id: 'maggma-studio', kind: 'external', icon: 'volcano', name: 'MAGGMA Studio', description: 'Retrouve le studio sur son site.', externalUrl: 'https://maggma.studio/', externalLabel: 'Visiter le site du studio', externalStatus: 'Site du studio à découvrir' },
+  {
+    id: 'slop-ou-pwop', kind: 'external', icon: 'billboard', name: 'Slop ou Pwòp',
+    description: 'Tu repères de l’IA sur les flyers et les menus des commerces d’ici ? Si tu réponds oui ou que tu hésites, vote « Pwòp » ou « Slop ».',
+    externalUrl: 'https://slop.marvinl.com', externalLabel: 'Jouer à Slop ou Pwòp', externalStatus: 'Jeu de vote à découvrir',
+  },
+  { id: 'omasla', kind: 'discovery', icon: 'drum', name: 'La cour du Mas', description: 'Des tambours rangés, des costumes et des fanions. Les préparatifs se poursuivent dans la cour.', available: false },
+  {
+    id: 'scolo', interior: 'scolo', icon: 'arcade', name: 'La maison aux cartons',
+    description: 'Des bêtes à mille pattes partout sous la galerie, et déjà quelques cartons. Quelqu’un ici est à bout.',
+    enterLabel: 'Entrer dans la maison', available: true,
+  },
+]
+
+// Both views use the same clues, including the effects of completed missions.
+export function describePlaces({ houseReady, depotRepaired, bankUnlocked }) {
+  return places.map(place => {
+    if (place.id === 'scolo' && houseReady) {
+      return { ...place, description: 'Tous les cartons sont fermés. Un panneau « À louer » est planté dans la cour et le camion attend.' }
+    }
+    if (place.id === 'quilivreou' && depotRepaired) {
+      return { ...place, description: 'Le gyrophare s’est éteint et la camionnette repart en livraison. Tu peux entrer.' }
+    }
+    if (place.id === 'memebank' && bankUnlocked) {
+      return { ...place, available: true, description: 'Le rideau est levé. On entend un drôle de remue-ménage derrière le guichet. Entre pour découvrir ce qui se cache ici.' }
+    }
+    return place
+  })
+}
+
+/** @param {Place} place */
+export function placeStatus(place) {
+  if (place.kind === 'discovery') return 'À découvrir sur la carte'
+  if (place.kind === 'external') return place.externalStatus
+  return place.available ? 'Une porte est ouverte' : 'Encore fermé'
+}
+
+export const journalPath = '/macomisyon/sans-carte'
+
+// Only known interiors can be addressed. Keep their project names out of the URLs.
+export function journalUrl(interior) {
+  if (!interior || !places.some(place => place.interior === interior)) return journalPath
+  return journalPath + '?lieu=' + (interior === 'scolo' ? 'maison' : interior)
+}
+
+export function journalPlace(list, lieu) {
+  return list.find(place => place.interior && place.interior === (lieu === 'maison' ? 'scolo' : lieu))
+}

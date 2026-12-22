@@ -9,7 +9,6 @@ export default withNuxt(
       ".output/**",
       ".worktrees/**",
       "node_modules/**",
-      "public/admin/**",
     ],
   },
   // Your custom configs here
