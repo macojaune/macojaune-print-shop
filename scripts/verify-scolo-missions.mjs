@@ -7,6 +7,11 @@ const site = process.env.SITE_URL || 'http://127.0.0.1:32193'
 const scene = new URL('/macomisyon?lieu=scolo', site).href
 const journal = new URL('/macomisyon/sans-carte?lieu=maison', site).href
 const endpoint = '/api/macomisyon/house'
+// Credentials are scoped to this origin, including when a link opens Scolo.
+const { MACOMISYON_DEV_USER: username, MACOMISYON_DEV_PASSWORD: password } = process.env
+const origin = new URL(site).origin
+const httpCredentials = origin === 'https://dev.macojaune.com' && username && password
+  ? { origin, username, password } : undefined
 const output = process.env.SCOLO_REVIEW_DIR || '/tmp/macomisyon-scolo'
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -14,7 +19,7 @@ const errors = []
 function checkPage(page) {
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (/hydration|mismatch/i.test(message.text())) errors.push(message.text()) })
-  page.setDefaultTimeout(25000)
+  page.setDefaultTimeout(55000)
 }
 async function checkLinks(container, game) {
   assert.deepEqual(await container.locator('li').evaluateAll(rows => rows.map(row =>
@@ -24,15 +29,17 @@ async function checkLinks(container, game) {
 }
 async function open(page) {
   checkPage(page)
-  const response = page.waitForResponse(r => r.url().endsWith(endpoint))
-  await page.goto(scene, { waitUntil: 'domcontentloaded' })
-  await page.locator('.scolo-marker').first().waitFor()
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(endpoint)),
+    page.goto(scene, { waitUntil: 'domcontentloaded' }).then(r => assert.equal(r.status(), 200)),
+    page.locator('.scolo-marker').first().waitFor(),
+  ])
   return response
 }
 try {
   for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
     const mobile = width < 700
-    const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: width === 320 ? 'reduce' : 'no-preference' })
+    const page = await browser.newPage({ httpCredentials, viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: width === 320 ? 'reduce' : 'no-preference' })
     const response = await open(page)
     assert.equal(response.status(), 200)
     const feed = await response.json()
@@ -74,7 +81,7 @@ try {
     assert.deepEqual(await house.locator('.scoreboard').allTextContents(), stats)
     assert.equal(await house.getAttribute('data-completed'), String(feed.games.length))
     assert.equal(await house.locator('.depot-panel').count(), 0)
-    await page.getByRole('button', { name: 'Zoomer dans la maison' }).click()
+    await page.getByRole('button', { name: 'Zoomer dans la maison', exact: true }).click()
     await page.getByRole('button', { name: 'Recentrer la maison' }).click()
     await house.locator('.burst').waitFor({ state: 'detached' })
     for (const game of feed.games) {
@@ -117,7 +124,7 @@ try {
       await page.waitForFunction(count => document.querySelector('.scolo-house')?.dataset.completed === String(count), feed.games.length)
     }
     await page.close()
-    const book = await browser.newPage({ javaScriptEnabled: false, viewport: { width, height } })
+    const book = await browser.newPage({ httpCredentials, javaScriptEnabled: false, viewport: { width, height } })
     checkPage(book)
     await book.goto(journal)
     if (hidden) assert.doesNotMatch(await book.content(), /digrain/i)
@@ -134,7 +141,7 @@ try {
     await book.screenshot({ fullPage: true, path: output + '/carnet-' + width + '.png' })
     await book.close()
   }
-  const fallback = await browser.newPage()
+  const fallback = await browser.newPage({ httpCredentials })
   checkPage(fallback)
   await fallback.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext
@@ -147,7 +154,7 @@ try {
   await fallback.locator('.journal-project').waitFor()
   await fallback.close()
   console.log('PASS repli WebGL')
-  const offline = await browser.newPage()
+  const offline = await browser.newPage({ httpCredentials })
   await offline.route('**' + endpoint, route => route.fulfill({ status: 502, json: {} }))
   assert.equal((await open(offline)).status(), 502)
   await offline.getByText('Rencontres Scolo indisponibles.').waitFor()
