@@ -3,10 +3,10 @@
     <div class="mx-auto flex max-w-[1680px] flex-col gap-16 lg:gap-24">
       <section class="grid items-start gap-7 border-b border-amber-200/10 pb-12 lg:grid-cols-12 lg:gap-x-12 lg:gap-y-6 lg:pb-16">
         <div class="lg:col-span-5 lg:self-end">
-          <p class="mb-4 text-[11px] uppercase tracking-[0.34em] text-amber-300/70">
+          <p class="mb-2 text-[11px] uppercase tracking-[0.2em] sm:mb-4 sm:tracking-[0.34em] text-amber-300/70">
             Maco (n.m.) : Curieux, touche-à-tout.
           </p>
-          <h1 class="max-w-[10ch] font-display text-5xl leading-[0.92] text-white sm:text-6xl lg:text-7xl">
+          <h1 class="font-display text-[2.5rem] leading-[0.95] text-white sm:text-6xl lg:max-w-[10ch] lg:text-7xl">
             Je suis
             <span class="text-amber-400">Macojaune.</span>
           </h1>
@@ -20,29 +20,33 @@
             data-umami-section="hero"
             data-umami-label="Explorer Maco’misyon"
             data-umami-surface="homepage"
-            class="home-map group block text-white"
+            class="home-map"
           >
-            <div class="relative">
-              <img
-                src="/macomisyon/apercu-monde-1280.webp"
-                srcset="/macomisyon/apercu-monde-640.webp 640w, /macomisyon/apercu-monde-1280.webp 1280w"
-                sizes="(min-width: 1024px) 55vw, 100vw"
-                width="1280"
-                height="720"
-                fetchpriority="high"
-                alt="Vue d’ensemble de la map en miniature, entre terre et mer."
-                class="block h-auto w-full"
-              >
-              <span id="home-map-action" class="ml-auto flex min-h-11 w-fit sm:absolute sm:bottom-0 sm:right-0 items-center gap-3 bg-amber-400 px-4 font-medium text-black group-hover:bg-amber-200">
-                Explorer la carte <span aria-hidden="true">→</span>
-              </span>
+            <div class="home-map-bar">
+              <span class="home-map-name">Maco’misyon<i>.</i></span>
+              <span class="home-map-new">Nouveau</span>
             </div>
-            <div class="pt-4">
-              <h2 id="home-map-title" class="font-display text-4xl leading-none text-amber-400 sm:text-5xl">Découvre Maco’misyon</h2>
-              <p class="mt-1 text-base leading-snug text-stone-200">Trouve mes projets sur la map.</p>
+            <div class="home-map-spread">
+              <div class="home-map-view">
+                <img
+                  src="/macomisyon/apercu-reperes-786.webp"
+                  srcset="/macomisyon/apercu-reperes-786.webp 786w, /macomisyon/apercu-reperes-1572.webp 1572w"
+                  sizes="(min-width: 1280px) 33vw, (min-width: 1024px) 55vw, 100vw"
+                  width="1572"
+                  height="1077"
+                  fetchpriority="high"
+                  alt="La carte vue du ciel, avec les repères de plusieurs projets."
+                >
+                <span class="home-map-ping" aria-hidden="true" />
+              </div>
+              <div class="home-map-copy">
+                <h2 id="home-map-title">Mes projets sont cachés sur cette carte</h2>
+                <p>Entre dans les lieux, joue et débloque la suite avec les autres.</p>
+                <span id="home-map-action" class="home-map-action">Explorer la carte <span aria-hidden="true">→</span></span>
+              </div>
             </div>
           </NuxtLink>
-          <details class="map-credits absolute right-1 top-1">
+          <details class="map-credits absolute right-3 top-[3.375rem]">
             <summary aria-label="Crédits de la carte" title="Crédits de la carte" class="ml-auto grid size-11 cursor-pointer list-none place-items-center focus-visible:outline-2 focus-visible:outline-amber-400">
               <span aria-hidden="true" class="grid size-6 place-items-center rounded-full bg-black/75 text-sm text-white">ⓘ</span>
             </summary>
@@ -159,8 +163,84 @@ useHead({
 
 <style scoped>
 .map-credits summary::-webkit-details-marker { display: none; }
+/* Same frame, ink and yellow as the panels inside the map. */
+.home-map {
+  display: block;
+  container-type: inline-size;
+  margin-right: 6px;
+  border: 3px solid #ffcf43;
+  background: #1a302a;
+  color: #f6edce;
+  box-shadow: 6px 6px 0 #7d6114;
+  transition: transform .15s ease-out, box-shadow .15s ease-out;
+}
+.home-map:hover,
+.home-map:active { transform: translate(3px, 3px); box-shadow: 3px 3px 0 #7d6114; }
 .home-map:focus-visible {
-  outline: 2px solid #fcd34d;
+  outline: 3px solid #fff;
   outline-offset: 4px;
+}
+.home-map-bar {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 14px;
+  background: #37513f;
+}
+.home-map-name,
+.home-map-copy h2 {
+  font-family: Tanker, sans-serif;
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #ffcf43;
+}
+.home-map-name { font-size: 27px; }
+.home-map-name i { font-style: normal; color: #f6edce; }
+.home-map-new { padding: 5px 9px; background: #ffcf43; color: #1a302a; font-size: 12px; font-weight: 700; line-height: 1.3; }
+.home-map-view { position: relative; overflow: hidden; background: #a5ccb9; }
+.home-map-view img { display: block; width: 100%; height: auto; }
+/* Sits on the yellow parcel marker drawn in the image. */
+.home-map-ping {
+  position: absolute;
+  left: 68.9%;
+  top: 68.5%;
+  width: 11%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 3px solid #ffcf43;
+  border-radius: 6px;
+  animation: home-map-ping 1.8s ease-out infinite;
+}
+@keyframes home-map-ping {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(2); opacity: 0; }
+}
+.home-map-copy { padding: 18px 14px 14px; }
+.home-map-copy h2 { margin: 0 0 7px; font-size: clamp(25px, 9.2cqi, 32px); text-wrap: balance; }
+.home-map-copy p { margin: 0 0 16px; font-size: 15px; font-weight: 400; line-height: 1.45; color: #f0e9ce; }
+.home-map-action {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background: #ffcf43;
+  color: #1a302a;
+  font-size: 17px;
+  font-weight: 700;
+}
+.home-map:hover .home-map-action { background: #ffe593; }
+@container (min-width: 600px) {
+  .home-map-spread { display: grid; grid-template-columns: 3fr 2fr; }
+  .home-map-copy { display: flex; flex-direction: column; justify-content: center; padding: 24px; }
+  .home-map-copy h2 { margin-bottom: 12px; font-size: clamp(32px, 5cqi, 44px); }
+  .home-map-copy p { margin-bottom: 24px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-map { transition: none; }
+  .home-map-ping { animation: none; }
 }
 </style>
