@@ -34,7 +34,7 @@ Macojaune hides prints during outings, events, and trips. People learn about the
 - The exact locations and visibility choices for the current three prints have not yet been supplied in the repository.
 - The existing article at `/blog/cho-kache` explains the origin and general rules of the project.
 - Finding a print must remain possible without creating an account.
-- `/macomisyon` begins with an isometric world whose streets, vegetation boundaries and terrain follow Jarry and La Jaille. Mapped street names appear when zooming in; project identities stay hidden outside, except MAGGMA Studio, whose landmark links to the studio website. Visitors inspect anonymous landmarks, then discover QuiLivreOù when entering its warehouse, Dépôt Q. The project landmarks remain fictional additions on the geographic base.
+- `/macomisyon` begins with an isometric world whose streets, vegetation boundaries and terrain follow Jarry and La Jaille. Mapped street names appear when zooming in. Most places keep the project name hidden until entry, as with QuiLivreOù at Dépôt Q. MAGGMA Studio and Slop ou Pwòp appear by name on the map and in the journal. Selecting either landmark opens its detail. Only the explicit link opens the external site in a new tab. The project landmarks remain fictional additions on the geographic base.
 - The first map integration uses demonstrative data. Real counts, Zikak, notifications and the private control panel come later.
 - The map must remain usable on a phone, explain projects without relying on WebGL and respect reduced-motion settings.
 

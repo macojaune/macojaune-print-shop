@@ -99,7 +99,7 @@ onMounted(() => {
                 <a v-if="place.interior && place.available" :href="journalUrl(place.interior)" class="depot-action">
                   {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
-                <a v-else-if="place.externalUrl" class="studio" :href="place.externalUrl" target="_blank" rel="noopener noreferrer">
+                <a v-else-if="place.externalUrl" class="external-link" :href="place.externalUrl" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
                   {{ place.externalLabel }}<GameIcon name="external" :size="16" />
                 </a>
                 <small v-else-if="!place.kind && !place.interior"><GameIcon name="lock" :size="14" />{{ placeStatus(place) }}</small>
@@ -133,7 +133,7 @@ h1, h2, h3, p { margin: 0; }
 .journal :deep(.depot-action:focus-visible) { outline-color: var(--depot-ink); box-shadow: 0 0 0 3px var(--depot-sand); }
 .mast, .book { max-width: 1080px; margin: auto; }
 .mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: clamp(68px, 9vw, 94px); }
-.mast a, .return, .studio { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 13px; font-weight: 600; justify-self: start; }
+.mast a, .return, .external-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 13px; font-weight: 600; justify-self: start; }
 .mast a:last-child { justify-self: end; }
 .mast a:hover { color: var(--depot-yellow); }
 .mast span, h1, h2, h3 { font: 400 28px/1.05 Tanker, sans-serif; }
@@ -156,8 +156,8 @@ li:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .stamp.muted { background: var(--depot-mint); }
 li p { margin-top: 6px; font-size: 14px; }
 li small { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--depot-mint); }
-.studio { color: var(--depot-yellow); }
-.return, .studio { text-decoration: underline; text-underline-offset: 4px; }
+.external-link { color: var(--depot-yellow); }
+.return, .external-link { text-decoration: underline; text-underline-offset: 4px; }
 .depot-action { margin-top: 14px; justify-content: space-between; border: 1px solid #1a302a; }
 .inside { max-width: 824px; }
 .inside .bar { display: flex; align-items: center; gap: 14px; }

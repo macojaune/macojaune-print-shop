@@ -460,14 +460,37 @@ test('the footer offers feedback while loading, with a selection, inside Scolo a
   assertMapFooter(h)
 })
 
+test('Slop ou Pwòp opens a place detail from the marker, leaving navigation to its game link', async t => {
+  const h = await mountPage(t)
+  const marker = h.marker('slop-ou-pwop')
+  assert.equal(marker.props.title, 'Slop ou Pwòp')
+  assert.equal(marker.props['aria-label'], 'Slop ou Pwòp, explorer ce lieu')
+  await h.click(marker)
+  h.assertDetail('slop-ou-pwop')
+  assert.deepEqual(h.cameraCalls, [['focusProject', 'slop-ou-pwop']])
+  assert.deepEqual(h.navigations, [])
+  assert.match(h.text(h.dock()), /l’IA.*vote « Pwòp » ou « Slop »/)
+  assert.doesNotMatch(h.text(h.byClass('game-live')[0]), /studio|fermé|entrer|mission|quota/i)
+  const actions = h.walk(h.dock()).filter(node => (node.tag === 'button' || node.tag === 'a') && node !== h.closeButton())
+  assert.equal(actions.length, 1)
+  const [link] = actions
+  assert.equal(link.tag, 'a')
+  assert.equal(link.props.href, 'https://slop.marvinl.com')
+  assert.equal(link.props.target, '_blank')
+  assert.equal(link.props.rel, 'noopener noreferrer')
+  assert.equal(link.props['aria-label'], 'Jouer à Slop ou Pwòp (nouvel onglet)')
+  await h.keydown()
+  assert.equal(h.focused(), marker)
+})
+
 test('discovery and external places stay usable without WebGL and do not enter missions', async t => {
   const h = await mountPage(t)
   const { openList, select, dock, cameraCalls, navigations } = h
   const actions = () => h.walk(dock()).filter(node => (node.tag === 'button' || node.tag === 'a') && node !== h.closeButton())
 
   await openList()
-  assert.equal(h.byClass('place-row').length, 8)
-  for (const name of ['La voiture à l’écart', 'MAGGMA Studio', 'La cour du Mas']) {
+  assert.equal(h.byClass('place-row').length, placesModule.places.length)
+  for (const name of ['La voiture à l’écart', 'MAGGMA Studio', 'Slop ou Pwòp', 'La cour du Mas']) {
     const row = h.byClass('place-row').find(node => h.text(node).includes(name))
     assert.doesNotMatch(h.text(row), /fermé|porte/i)
     assert.equal(h.walk(row).filter(node => node.props['data-icon'] === 'lock').length, 0)
@@ -504,6 +527,11 @@ test('discovery and external places stay usable without WebGL and do not enter m
   await select('MAGGMA Studio')
   assert.equal(cameraCalls.length, callsBeforeFailure)
   assert.equal(h.walk(dock()).find(node => node.tag === 'a').props.href, 'https://maggma.studio/')
+  const gameRow = await select('Slop ou Pwòp')
+  assert.match(h.text(gameRow), /Jeu de vote à découvrir/)
+  h.assertDetail('slop-ou-pwop')
+  assert.equal(cameraCalls.length, callsBeforeFailure)
+  assert.equal(actions()[0].props.href, 'https://slop.marvinl.com')
 
   await select('La banque')
   assert.match(h.text(dock()), new RegExp(`Curiosité · 0 / ${bankModule.BANK_GOALS.curiosity} visites`))
@@ -631,7 +659,8 @@ test('the car marker only appears while selected, including selection before wor
   assert.equal(marker('kokolo'), undefined)
   assert.ok(marker('maggma-studio'))
   assert.ok(marker('omasla'))
-  assert.equal(h.byClass('jarry-marker').length, 7)
+  assert.ok(marker('slop-ou-pwop'))
+  assert.equal(h.byClass('jarry-marker').length, placesModule.places.length - 1)
   callbacks.onSelect('kokolo')
   assert.deepEqual(selections, ['kokolo', 'kokolo'])
 })
@@ -656,13 +685,15 @@ test('Scolo opens without WebGL and returns to the selected house without advanc
   assert.deepEqual(h.storageWrites, writes)
 })
 
-test('the journal preserves anonymous clues and only accepts known interiors', () => {
+test('the journal only accepts known interiors and names the two external projects directly', () => {
   const { describePlaces, journalPath, journalUrl, journalPlace, places } = placesModule
   const list = describePlaces({})
   assert.deepEqual(list, places)
   assert.equal(journalUrl(['bank']), journalPath)
   assert.equal(journalUrl('https://example.test/'), journalPath)
   assert.equal(journalPlace(list, undefined), undefined)
+  assert.deepEqual(list.filter(place => place.kind === 'external').map(place => place.name), ['MAGGMA Studio', 'Slop ou Pwòp'])
+  assert.equal(journalPlace(list, 'slop-ou-pwop'), undefined)
   for (const place of list) {
     const link = journalUrl(place.interior)
     assert.doesNotMatch(place.name + place.description + link, /scolo|memebank|quilivreou|shootareas|zikak|omasla|kokolo/i)

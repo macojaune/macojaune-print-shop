@@ -6,7 +6,7 @@ La présentation plate est rétablie à la demande de Marvin : mer plane et cadr
 
 Le fond de carte suit les rues, le littoral, les zones végétales et le terrain réels de Jarry. Les quatre lieux Macomisyon restent des créations localisées. Le quartier ne reçoit ni collines inventées ni amplification verticale : une unité de scène représente 20 mètres dans les trois axes. Les matériaux restent ceux d'une miniature, avec des façades claires, une végétation verte et une eau turquoise.
 
-Les noms des rues sont maintenant lisibles au rapprochement, à partir des seuls noms OSM. Les lieux des projets conservent leurs noms anonymes et leurs parcours existants.
+Les noms des rues sont maintenant lisibles au rapprochement, à partir des seuls noms OSM. Les lieux initiaux conservent leurs indices anonymes. Les deux projets nommés en extérieur, MAGGMA Studio et Slop ou Pwòp, sont décrits dans les [implantations supplémentaires](macomisyon-project-placements.md).
 
 ## Étude d'Istwa Politik
 

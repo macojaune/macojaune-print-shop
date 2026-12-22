@@ -9,6 +9,8 @@ export const LANDMARK_SITES = {
   // A fictional local and courtyard in the area of VIM indicated by Marvin.
   // This does not identify the real group's exact premises.
   omasla: { x: 92.2, z: -64.6, angle: 1.147, model: { width: 1, depth: .8, height: .35 }, replaceBuildings: [] },
+  // North shoulder of the expressway, southwest of the La Jaille roundabout.
+  'slop-ou-pwop': { x: -35.55, z: -79.75, angle: .12, replaceBuildings: [] },
 }
 
 export const REPLACED_BUILDING_IDS = new Set(Object.values(LANDMARK_SITES).flatMap(site => site.replaceBuildings))

@@ -41,7 +41,8 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   controls.enableDamping = false
   controls.screenSpacePanning = false
   controls.minZoom = 0.6
-  controls.maxZoom = 48
+  const mapMaxZoom = 48
+  controls.maxZoom = mapMaxZoom
   controls.zoomSpeed = 0.85
   controls.panSpeed = 0.8
   controls.mouseButtons.LEFT = THREE.MOUSE.PAN
@@ -407,6 +408,8 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     })
   }
   function constrainPan() {
+    // Let a close-up zoom out smoothly after its card closes.
+    if (selectedProject !== 'slop-ou-pwop' && camera.zoom <= mapMaxZoom) controls.maxZoom = mapMaxZoom
     const old=controls.target.clone()
     controls.target.x=THREE.MathUtils.clamp(controls.target.x,WORLD_BOUNDS.minX,WORLD_BOUNDS.maxX)
     // Keep the terrain height of the selected place while panning in X/Z.
@@ -446,6 +449,8 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   observer.observe(container)
   function onPointerDown(event) {
     if(!active) return
+    // A synthetic mousedown after touchend would steal focus from the place title.
+    if (event.pointerType === 'touch' && event.cancelable) event.preventDefault()
     pointers.add(event.pointerId)
     if(pointers.size===1) {down={x:event.clientX,y:event.clientY,moved:false,project:event.target.closest?.('[data-project]')?.dataset.project};gestureHadMultiplePointers=false}
     else gestureHadMultiplePointers=true
@@ -540,13 +545,40 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     requestedActive=Boolean(value)
     syncActive()
   }
+  function setSelected(id) {
+    selectedProject = id
+    if (id === 'slop-ou-pwop') controls.maxZoom = 192
+    else if (camera.zoom <= mapMaxZoom) controls.maxZoom = mapMaxZoom
+    requestRender()
+  }
+  function focusProject(id) {
+    setSelected(id)
+    if (!targets[id]) return Promise.resolve()
+    const target = targets[id].clone()
+    const frame = landmarks.focusWidths[id]
+    let span = frame ? Math.max(frame, frame * width / height) : Math.max(22, 25 * width / height)
+    if (id === 'slop-ou-pwop') {
+      // The roadside print is much smaller than a building. Keep it clear of
+      // the side panel, or fit both the marker and the wall above a bottom sheet.
+      if (bottomInset) {
+        const headroom = Math.max(1, (height - bottomInset) / 2 - 88)
+        span = Math.max(span, width / headroom)
+      } else {
+        target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), .69)
+        target.y += .36
+        span = Math.max(span, 3.2)
+      }
+    }
+    const zoom = (camera.right - camera.left) / span * (id === 'memebank' ? 1.4 : 1)
+    return moveTo(target, THREE.MathUtils.clamp(zoom, controls.minZoom, id === 'slop-ou-pwop' ? controls.maxZoom : mapMaxZoom))
+  }
   updateAnimation(0)
   resize()
   return {
-    focusProject(id) {selectedProject=id;const frameWidth=landmarks.focusWidths[id];const zoom=THREE.MathUtils.clamp((camera.right-camera.left)/(frameWidth?Math.max(frameWidth,frameWidth*width/height):Math.max(22,25*width/height))*(id==='memebank'?1.4:1),controls.minZoom,controls.maxZoom);return targets[id]?moveTo(targets[id],zoom):Promise.resolve()},
-    setSelected(id) {selectedProject=id;requestRender()},
+    focusProject,
+    setSelected,
     setBottomInset(pixels) {bottomInset=Math.max(0,Number.isFinite(pixels)?pixels:0);frameViewport()},
-    resetView() {selectedProject=null;return moveTo(initialTarget,1)},
+    resetView() {setSelected(null);return moveTo(initialTarget,1)},
     zoomBy,
     getView() {return {target:controls.target.toArray(),zoom:camera.zoom}},
     getDebug() {return {cameraFlying:!!tween,selectedProject,terrain:terrain.counts,landmarks:landmarks.counts,roadworks:roadworks.counts,bounds:WORLD_BOUNDS,bank:bank.getDebug(),active,requestedActive,contextIsLost,paused,reducedMotion,repaired,disposed,renderCount,view:{target:controls.target.toArray(),zoom:camera.zoom},frameScheduled:!!frameId,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},

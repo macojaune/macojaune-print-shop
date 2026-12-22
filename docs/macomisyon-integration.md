@@ -27,7 +27,7 @@ Pour comparer une étape sans changer la branche de travail : `git show <repère
 
 1. Arrivée dans un monde isométrique sans nom, dont le littoral et les grands axes suivent les références aériennes de Jarry.
 2. Déplacement et zoom avec le toucher, la souris ou le clavier. La liste des lieux donne le même accès sans sélectionner un objet 3D.
-3. Sélection d’un pictogramme et indice sur le lieu. Le hangar révèle QuiLivreOù ; la banque révèle Memebank après son palier de curiosité.
+3. Sélection d’un pictogramme pour ouvrir la fiche. MAGGMA Studio et Slop ou Pwòp sont nommés dès la carte, chacun avec un lien explicite qui ouvre son site dans un nouvel onglet. Le hangar révèle QuiLivreOù ; la banque révèle Memebank après son palier de curiosité.
 4. Exploration des Komisyon, de leurs indices et des scénarios de démonstration.
 5. Retour à la carte sans perdre le cadrage précédent.
 
@@ -35,7 +35,7 @@ L'intérieur est adressable par `/macomisyon?lieu=depot-q`. Le bouton Retour au 
 
 ## Carnet sans carte
 
-`/macomisyon/sans-carte` affiche les indices des huit lieux en HTML. Les liens ordinaires ouvrent les fiches et les Komisyon se déplient au clavier ou au toucher, même sans JavaScript. Les liens directs acceptent les mêmes valeurs de `?lieu=` que la carte. Le lien extérieur de la maison utilise l’alias `maison` pour garder le nom du projet caché. Un échec initial de la carte ouvre automatiquement le carnet. Une interruption laisse 2,5 secondes au navigateur pour restaurer le contexte.
+`/macomisyon/sans-carte` affiche les neuf lieux en HTML. Les liens ordinaires ouvrent les fiches et les Komisyon se déplient au clavier ou au toucher, même sans JavaScript. Les liens directs acceptent les mêmes valeurs de `?lieu=` que la carte. Le lien extérieur de la maison utilise l’alias `maison` pour garder le nom du projet caché. Un échec initial de la carte ouvre automatiquement le carnet. Une interruption laisse 2,5 secondes au navigateur pour restaurer le contexte.
 
 Chaque chargement lit la progression nécessaire sur le serveur. Le dépôt utilise les compteurs simulés seulement en cas de campagne explicitement inactive. Une erreur de lecture laisse les compteurs inconnus. Tant que le rideau est fermé, la banque affiche uniquement son indice et le compteur de curiosité, y compris en accès direct. Seule la démonstration hors campagne avec le panneau Dev actif reprend la sauvegarde locale de la banque. Le dépôt en démonstration reprend sa propre sauvegarde après hydratation. Le carnet ne propose aucune commande du panneau Dev.
 
@@ -48,7 +48,7 @@ Pour vérifier le bundle compilé, lancer `DEMO_URL=http://127.0.0.1:3000/macomi
 | `app/pages/macomisyon/index.vue` | Cadre de jeu, navigation entre les scènes, commandes et accès textuel |
 | `app/components/macomisyon/JarryMap.client.vue` | Montage de la carte, étiquettes et préférences |
 | `app/lib/macomisyon/jarry-world.js` | Géographie du monde, caméra, sélection et mouvements |
-| `app/lib/macomisyon/places.js` | Noms fictifs des lieux et indices extérieurs, sans dévoiler les projets |
+| `app/lib/macomisyon/places.js` | Noms, indices et liens partagés par la carte et le carnet. Seuls MAGGMA Studio et Slop ou Pwòp sont nommés à l’extérieur |
 | `app/components/macomisyon/DepotQ.client.vue` | Interface Vue du dépôt et console de démonstration |
 | `app/lib/macomisyon/depot/world.js` | Entrepôt et transformations visuelles issus de la v6 |
 | `app/lib/macomisyon/depot/props.js` | Objets procéduraux : Fenwick, cartons, rayonnages |

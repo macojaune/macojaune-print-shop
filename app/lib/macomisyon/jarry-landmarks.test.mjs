@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { geography, WORLD_BOUNDS } from './jarry-geography.js'
+import { geographicPoint, geography, METRES_PER_UNIT, WORLD_BOUNDS } from './jarry-geography.js'
 import { DRY_SURFACE_LIFTS, drySurfaceHeight, groundHeight } from './jarry-elevation.js'
 import surfaces from './data/jarry-surfaces.json' with { type: 'json' }
 import { LANDMARK_SITES, REPLACED_BUILDING_IDS } from './jarry-landmark-sites.js'
 import { createJarryLandmarks } from './jarry-landmarks.js'
+import { createJarryRoadworks } from './jarry-roadworks.js'
 
 function inRing(x, z, ring) {
   let inside = false
@@ -54,7 +55,9 @@ test('new landmark footprints stay on mapped dry land and preserve neighbouring 
         for (const road of geography.roads) for (let i = 1; i < road.points.length; i++) {
           const a = road.points[i - 1], b = road.points[i], sx = b[0] - a[0], sz = b[1] - a[1]
           const t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (z - a[1]) * sz) / (sx * sx + sz * sz || 1)))
-          assert.ok(Math.hypot(x - a[0] - t * sx, z - a[1] - t * sz) > .26, `${id}: within five metres of a road axis`)
+          const clearance = Math.hypot(x - a[0] - t * sx, z - a[1] - t * sz)
+          assert.ok(clearance > .26, `${id}: within five metres of a road axis`)
+          if (id === 'slop-ou-pwop') assert.ok(clearance > .43, 'Leave four metres beyond the 9.2 m expressway')
         }
       }
     }
@@ -62,6 +65,34 @@ test('new landmark footprints stay on mapped dry land and preserve neighbouring 
     assert.equal(LANDMARK_SITES.kokolo.replaceBuildings.length, 0)
     assert.equal(LANDMARK_SITES.omasla.replaceBuildings.length, 0)
   } finally { landmarks.dispose() }
+})
+
+test('the roadside wall faces the camera, fits its pad and clears the roundabout barriers', () => {
+  const id = 'slop-ou-pwop', site = LANDMARK_SITES[id]
+  const centre = geographicPoint(-61.57080966792664, 16.2548421057647)
+  assert.ok(Math.hypot(site.x - centre.x, site.z - centre.z) * METRES_PER_UNIT < 75)
+  assert.deepEqual(site.replaceBuildings, [])
+  const landmarks = createJarryLandmarks({ [id]: site })
+  const works = createJarryRoadworks()
+  try {
+    const model = landmarks.group.getObjectByName(id)
+    const bounds = new THREE.Box3().setFromObject(model)
+    assert.ok(!bounds.intersectsBox(new THREE.Box3().setFromObject(works.group.getObjectByName('roundabout-barriers'))))
+    const { footprint } = landmarks.counts.locations[id]
+    for (const mesh of model.children) {
+      mesh.geometry.computeBoundingBox()
+      const { min, max } = mesh.geometry.boundingBox
+      assert.ok(Math.max(-min.x, max.x) <= footprint.width / 2 + 1e-6)
+      assert.ok(Math.max(-min.z, max.z) <= footprint.depth / 2 + 1e-6)
+    }
+    const prints = model.children.find(mesh => mesh.material.map)
+    assert.equal(prints.geometry.index.count, 11 * 6, 'One billboard and ten separate posters')
+    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion)
+    assert.ok(normal.dot(new THREE.Vector3(90, 215, 280).normalize()) > .75)
+    assert.ok(landmarks.markers[0].position.y > bounds.max.y)
+    assert.equal(landmarks.pickables[0].userData.projectId, id)
+    assert.ok(landmarks.counts.meshes <= 4, 'Batch the frame and the print sheet')
+  } finally { landmarks.dispose(); works.dispose() }
 })
 
 test('the parked car follows its terrain and hidden markers cannot reserve overview label space', () => {
@@ -117,7 +148,10 @@ test('all foundations join the terrain and every new GPU resource is disposed ex
   landmarks.group.traverse(object => {
     if (!object.isMesh) return
     resources.add(object.geometry)
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) resources.add(material)
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      resources.add(material)
+      if (material.map) resources.add(material.map)
+    }
     if (!object.name.endsWith('-foundation')) return
     foundations++
     const points = object.geometry.attributes.position

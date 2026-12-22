@@ -24,7 +24,7 @@ Les quatre bâtiments des projets peuvent remplacer du bâti de fond, mais leurs
 
 ## Découverte des projets
 
-La carte conserve quatre lieux : « La banque », « Le hangar », « La maison sur l'eau » et « L'atelier fermé ». Le toucher, le clavier et la liste des lieux donnent les mêmes indices. Les noms des projets ne figurent ni dans les marqueurs, ni dans leurs libellés accessibles, ni dans le titre de page extérieur.
+La carte d’octobre conservait quatre lieux : « La banque », « Le hangar », « La maison sur l'eau » et « L'atelier fermé ». Le toucher, le clavier et la liste des lieux donnent les mêmes indices. Les noms de ces quatre projets restent masqués en extérieur. Deux [lieux ajoutés depuis](macomisyon-project-placements.md), MAGGMA Studio et Slop ou Pwòp, affichent directement leur nom sur la carte et dans le carnet.
 
 Les deux intérieurs existants sont conservés. Le hangar révèle QuiLivreOù après l'entrée. La banque révèle Memebank après le palier de curiosité simulé. ShootAreas et Zikak restent des façades fermées. Le retour extérieur reprend les noms anonymes et le cadrage précédant l'entrée. Les compteurs et la progression restent des simulations locales.
 
@@ -32,9 +32,9 @@ L'agrandissement prépare de la place pour l'ensemble des 13 projets recensés. 
 
 ## Navigation de la carte
 
-La vue initiale cadre l'ensemble de l'emprise sur ordinateur et téléphone. Le visiteur peut glisser dans le plan X/Z, pincer à deux doigts pour zoomer ou dézoomer et utiliser les commandes +, − et Recentrer. La cible reste bornée à l'emprise ; sa hauteur reste à zéro. Le zoom manuel va de 0,6 à 24. Le rapprochement d'un lieu dépend du format disponible ; il n'utilise plus la valeur fixe 3,6 de l'ancienne carte.
+La vue initiale cadre l'ensemble de l'emprise sur ordinateur et téléphone. Le visiteur peut glisser dans le plan X/Z, pincer à deux doigts pour zoomer ou dézoomer et utiliser les commandes +, − et Recentrer. La cible reste bornée à l’emprise et tient compte du relief du lieu choisi. Le zoom manuel va de 0,6 à 48. La sélection du panneau Slop ou Pwòp autorise un gros plan jusqu’à 192. Le rapprochement d'un lieu dépend du format disponible ; il n'utilise plus la valeur fixe 3,6 de l'ancienne carte.
 
-Les pictogrammes conservent des cibles de 46 × 46 px. Lorsque la vue générale rapprocherait trop les repères, certains sont masqués pour éviter les chevauchements. Le lieu sélectionné est prioritaire. La liste ordinaire garde accès aux quatre lieux, y compris aux repères masqués. Glisser depuis un repère déplace la carte sans sélectionner le lieu à la fin du geste.
+Les pictogrammes conservent des cibles de 46 × 46 px. Lorsque la vue générale rapprocherait trop les repères, certains sont masqués pour éviter les chevauchements. Le lieu sélectionné est prioritaire. La liste ordinaire garde accès à tous les lieux, y compris aux repères masqués. Glisser depuis un repère déplace la carte sans sélectionner le lieu à la fin du geste.
 
 Au clavier, les flèches déplacent la carte, + et − changent le zoom et Début retrouve la vue d'ensemble. Les boutons de lieux restent accessibles au clavier. Pause, réduction de mouvement, reprise du cadrage après un intérieur et accès textuel sans WebGL sont conservés.
 

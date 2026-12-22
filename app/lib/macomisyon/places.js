@@ -1,5 +1,5 @@
 // Outside, visitors recognise places by their shape and clues. Project names
-// belong to the interior reveal, except the explicitly named external studio.
+// belong to the interior reveal, except MAGGMA Studio and Slop ou Pwòp.
 /**
  * @typedef {Object} Place
  * @property {string} id
@@ -13,6 +13,7 @@
  * @property {'selected'} [markerMode]
  * @property {string} [externalUrl]
  * @property {string} [externalLabel]
+ * @property {string} [externalStatus]
  */
 
 /** @type {Place[]} */
@@ -22,7 +23,12 @@ export const places = [
   { id: 'shootareas', icon: 'camera', name: 'La maison sur l’eau', description: 'Une terrasse face à la mer. Derrière les vitres, on devine un studio. La porte est encore fermée.', available: false },
   { id: 'zikak', icon: 'lock', name: 'L’atelier', description: 'De la lumière filtre sous le rideau. Quelque chose se prépare ici, mais il faudra revenir.', available: false },
   { id: 'kokolo', kind: 'discovery', markerMode: 'selected', icon: 'car', name: 'La voiture à l’écart', description: 'Une voiture garée à l’écart.' },
-  { id: 'maggma-studio', kind: 'external', icon: 'volcano', name: 'MAGGMA Studio', description: 'Retrouve le studio sur son site.', externalUrl: 'https://maggma.studio/', externalLabel: 'Visiter le site du studio' },
+  { id: 'maggma-studio', kind: 'external', icon: 'volcano', name: 'MAGGMA Studio', description: 'Retrouve le studio sur son site.', externalUrl: 'https://maggma.studio/', externalLabel: 'Visiter le site du studio', externalStatus: 'Site du studio à découvrir' },
+  {
+    id: 'slop-ou-pwop', kind: 'external', icon: 'billboard', name: 'Slop ou Pwòp',
+    description: 'Tu repères de l’IA sur les flyers et les menus des commerces d’ici ? Si tu réponds oui ou que tu hésites, vote « Pwòp » ou « Slop ».',
+    externalUrl: 'https://slop.marvinl.com', externalLabel: 'Jouer à Slop ou Pwòp', externalStatus: 'Jeu de vote à découvrir',
+  },
   { id: 'omasla', kind: 'discovery', icon: 'drum', name: 'La cour du Mas', description: 'Des tambours rangés, des costumes et des fanions. Les préparatifs se poursuivent dans la cour.', available: false },
   {
     id: 'scolo', interior: 'scolo', icon: 'arcade', name: 'La maison aux cartons',
@@ -50,13 +56,13 @@ export function describePlaces({ houseReady, depotRepaired, bankUnlocked }) {
 /** @param {Place} place */
 export function placeStatus(place) {
   if (place.kind === 'discovery') return 'À découvrir sur la carte'
-  if (place.kind === 'external') return 'Site du studio à découvrir'
+  if (place.kind === 'external') return place.externalStatus
   return place.available ? 'Une porte est ouverte' : 'Encore fermé'
 }
 
 export const journalPath = '/macomisyon/sans-carte'
 
-// Only known interiors can be addressed. Keep even the exterior links anonymous.
+// Only known interiors can be addressed. Keep their project names out of the URLs.
 export function journalUrl(interior) {
   if (!interior || !places.some(place => place.interior === interior)) return journalPath
   return journalPath + '?lieu=' + (interior === 'scolo' ? 'maison' : interior)
