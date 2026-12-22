@@ -269,7 +269,7 @@ async function selectPlace(id: string) {
   if (!alive || selected.value !== id || panel.value || inInterior.value) return
   placeTitle.value?.focus({ preventScroll: true })
   const announcement = place.kind === 'discovery' ? place.description
-    : place.kind === 'external' ? 'Tu peux visiter le site du studio dans un nouvel onglet.'
+    : place.kind === 'external' ? 'Le lien de la fiche s’ouvre dans un nouvel onglet.'
       : place.available ? 'Tu peux entrer.' : 'Ce lieu est encore fermé.'
   liveMessage.value = `${place.name}. ${announcement}`
   if (!mapError.value) await map.value?.focusProject(id)
@@ -474,7 +474,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
               </div>
               <ol class="guide-steps">
                 <li><GameIcon name="locate" /><span class="touch-tip">Glisse avec un doigt pour déplacer la carte. Pince à deux doigts pour zoomer.</span><span class="mouse-tip">Glisse à la souris et zoome à la molette. Au clavier, utilise les flèches et les touches + et −.</span></li>
-                <li><GameIcon name="map" /><span class="touch-tip">Touche un repère ou ouvre « Les lieux » pour choisir un bâtiment.</span><span class="mouse-tip">Clique sur un repère ou ouvre « Les lieux » pour choisir un bâtiment.</span></li>
+                <li><GameIcon name="map" /><span class="touch-tip">Touche un repère ou passe par « Les lieux » pour ouvrir une fiche.</span><span class="mouse-tip">Clique sur un repère ou passe par « Les lieux » pour ouvrir une fiche.</span></li>
               </ol>
               <button type="button" class="guide-start" @click="closePanel">Explorer la carte<GameIcon name="arrow" :size="17" /></button>
               <a class="guide-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Carte © OpenStreetMap contributors</a>
@@ -486,7 +486,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
             </section>
             <section v-else-if="panel === 'help'" id="help-panel" key="help" class="map-panel help-panel" aria-labelledby="help-title">
               <div class="panel-title"><h2 id="help-title" ref="helpTitle" tabindex="-1">À propos</h2><button type="button" aria-label="Fermer l’aide" @click="closePanel"><GameIcon name="close" /></button></div>
-              <p>Choisis un repère sur la carte ou un bâtiment dans « Les lieux ». Sa fiche indique si tu peux entrer.</p>
+              <p>Choisis un repère sur la carte ou dans « Les lieux ». Sa fiche indique ce que tu peux y faire.</p>
               <p class="keyboard-help">Au clavier, utilise Tab pour atteindre la carte, les flèches pour la déplacer, + et − pour zoomer, et Début pour recentrer.</p>
               <button ref="replayGuideButton" type="button" class="replay-guide" @click="showGuide">Revoir le guide<GameIcon name="arrow" :size="16" /></button>
               <section class="map-sources" aria-labelledby="map-sources-title">
