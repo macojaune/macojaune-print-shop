@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
 function framePlace() {
   const window = placeWindow.value, stage = gameStage.value
   const bottom = !inInterior.value && window && stage && window.offsetLeft < stage.clientWidth / 2
-    ? Math.min(144, stage.clientHeight * .28) : 0
+    ? stage.clientHeight - window.offsetTop : 0
   map.value?.setBottomInset?.(bottom)
 }
 watch([placeWindow, loaded, inInterior], () => {

@@ -1,5 +1,18 @@
 # Lieux supplémentaires de Maco’misyon
 
+## Des lieux démesurés — 22 décembre 2026
+
+Marvin veut une carte qui devient « un monde à part ». Les lieux de projets n’ont plus à respecter l’échelle ni les bâtiments réels. Cette section remplace les dimensions et positions indiquées plus bas ; `jarry-landmark-sites.js` fait foi.
+
+| Lieu | Taille sur la carte | Implantation (X, Z) |
+| --- | --- | --- |
+| MAGGMA Studio | Volcan de 600 m de haut et environ 550 m de large | `32.5, 15`, à l’ouest du boulevard de la Pointe de Jarry, qui reste ouvert. Le petit U d’origine est sous les pentes. |
+| Slop ou Pwòp | Panneau de 240 m de large et de haut | `-41.75, -84.75`, au nord de la voie rapide |
+| Scolo | Maison de 108 × 96 m | `-7.2, -22.4` |
+| O Mas La | Cour de 88 × 70 m | `95.4, -56.6`, à 170 m de l’emplacement précédent pour laisser les rues libres |
+
+`clears` donne la zone où les bâtiments OSM disparaissent. Les noms de rues cachés par le volcan ou le panneau ne s’affichent plus. La banque, le hangar, l’atelier et la voiture gardent leur taille.
+
 État local du 23 octobre 2026, sur `feat/jarry-relief`, à partir de `fbe7a2b`. Les lieux sont des scénographies de projets ; leur implantation ne désigne pas les occupants réels des bâtiments OSM. La présentation plate, le relief terrestre, les rues et la végétation sont conservés.
 
 ## Slop ou Pwòp au giratoire de La Jaille

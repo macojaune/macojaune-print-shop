@@ -21,16 +21,23 @@ export function parkOnTerrain(group, site, footprint) {
   return group.position.y
 }
 
+/** A mountain grows out of the ground: the terrain draws its foot, without a foundation. */
+export function rootInTerrain(group, site, footprint) {
+  const angle = site.angle || 0
+  const base = padExtrema(site, { ...footprint, angle }).min - .02
+  group.position.set(site.x, base, site.z)
+  group.rotation.y = angle
+  return base
+}
+
 /** Short perimeter foundations bridge a landmark's rigid base to the unchanged terrain. */
-export function seatOnTerrain(group, site, footprint, { round = false, color = 0xcfc6ad } = {}) {
+export function seatOnTerrain(group, site, footprint, { color = 0xcfc6ad } = {}) {
   const pad = { ...footprint, angle: site.angle || 0 }
   const range = padExtrema(site, pad)
   const base = range.max + .006
   group.position.set(site.x, base, site.z)
   group.rotation.y = pad.angle
-  const ring = footprint.outline || (round
-    ? Array.from({ length: 24 }, (_, index) => [Math.cos(index * Math.PI / 12) * footprint.width / 2, Math.sin(index * Math.PI / 12) * footprint.depth / 2])
-    : [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([x, z]) => [x * footprint.width, z * footprint.depth]))
+  const ring = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([x, z]) => [x * footprint.width, z * footprint.depth])
   const worldRing = ring.map(([x, z]) => padPoint(site, pad, x, z))
   const positions = [], indices = []
   for (let i = 0; i < worldRing.length; i++) {
