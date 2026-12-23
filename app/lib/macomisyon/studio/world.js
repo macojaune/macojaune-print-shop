@@ -331,6 +331,8 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  // Shadows follow the poses, not every frame of a shot or a pan.
+  renderer.shadowMap.autoUpdate = false
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-8, 8, 6, -6, .1, 100)
   const home = new THREE.Vector3(0, .5, .4)
@@ -458,6 +460,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       group.position.y = line.y + drop * drop * 1.6
     })
     if (elapsed > 1.8) {
+      renderer.shadowMap.needsUpdate = true
       shot = null
       dropping = null
       for (const { group } of prints) { group.rotation.x = 0; group.position.y = line.y }
@@ -537,7 +540,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
     frame = 0
     onAvailability(false)
   }
-  function restored() { lost = false; onAvailability(true); invalidate() }
+  function restored() { lost = false; renderer.shadowMap.needsUpdate = true; onAvailability(true); invalidate() }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   const intersection = new IntersectionObserver(entries => { visible = entries[0]?.isIntersecting ?? true; invalidate() })
@@ -569,6 +572,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       sky.intensity = lit ? 1.95 : 2
       sun.color.setHex(lit ? 0xffd09a : 0xfff0d8)
       sun.intensity = lit ? 2.45 : 2.1
+      renderer.shadowMap.needsUpdate = true
       sun.position.set(...(lit ? [-10, 9, 8] : [-6, 15, 9]))
       invalidate()
     },
@@ -579,6 +583,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       current = next
       pose = (pose + 1) % poses.length
       strike(poses[pose])
+      renderer.shadowMap.needsUpdate = true
       load(taken); load(next); load((next + 1) % photos.length)
       showPhotos()
       if (motion) {
@@ -591,6 +596,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
     show(index, taken) {
       current = index
       for (const id of taken) { hung.add(id); load(id); if (prints[id]) prints[id].group.visible = true }
+      renderer.shadowMap.needsUpdate = true
       load(index); load((index + 1) % photos.length)
       showPhotos()
     },

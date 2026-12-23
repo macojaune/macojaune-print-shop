@@ -91,7 +91,7 @@ defineExpose({
         :aria-label="marker.title + (marker.completed ? ', étape faite' : ', étape à faire')"
         @click="emit('select', marker.id)"
       >
-        <span class="tag"><GameIcon v-if="marker.completed" name="check" :size="16" /><i v-else />{{ marker.label }}</span>
+        <span class="tag"><GameIcon v-if="marker.completed" name="check" :size="16" /><i v-else /><span class="name">{{ marker.label }}</span></span>
       </button>
       <span v-if="flashing" :key="flashing" class="flash" aria-hidden="true" />
     </template>
@@ -114,6 +114,8 @@ defineExpose({
   border: 2px solid #182e27; border-radius: 5px; box-shadow: 0 3px 0 #182e27, 0 5px 8px #2c201950;
   font: 700 14px/1 'Space Grotesk', sans-serif; white-space: nowrap;
 }
+/* Above the arrow, which would cut the descenders. */
+.name { position: relative; z-index: 1; }
 .tag i { width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; }
 .tag svg { stroke-width: 3.4; }
 .done { --tag: #ffce35; }
