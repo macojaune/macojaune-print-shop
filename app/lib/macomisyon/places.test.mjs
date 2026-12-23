@@ -181,6 +181,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
   app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => Vue.h('a', { href: props.to }, slots.default?.()) })
   app.component('ClientOnly', { setup: (_props, { slots }) => () => slots.default?.() })
   app.component('MacomisyonJarryMap', map)
+  app.component('MacomisyonWorldLoading', h.compile('../../components/macomisyon/WorldLoading.vue', {}))
   app.component('MacomisyonDevPanel', { props: ['context'], render: () => Vue.h('aside', { 'data-dev-panel': '' }) })
   app.component('LazyMacomisyonScoloHouse', {
     props: ['state', 'paused'],
@@ -415,8 +416,16 @@ test('the shared depot drives the exterior signal and hides local simulation', a
 
 test('a first-time visitor can dismiss the guide, return to the map and replay it from About', async t => {
   const storage = new Map()
-  const h = await mountPage(t, undefined, storage)
   const guide = harness => harness.all(node => node.props.id === 'map-guide')[0]
+  const h = await mountPage(t, loading => {
+    assert.equal(guide(loading), undefined)
+    assert.equal(loading.byClass('maco-loading')[0].props.role, 'status')
+    assert.equal(loading.text(loading.byClass('maco-status')[0]), 'Chargement de la carte…')
+    const [stack] = loading.byClass('maco-stack')
+    assert.equal(stack.props['aria-hidden'], 'true')
+    assert.equal(loading.text(stack), 'MACOMACOMACO')
+  }, storage)
+  assert.equal(h.byClass('maco-loading').length, 0)
   const button = (harness, label) => harness.all(node => node.tag === 'button' && harness.text(node) === label)[0]
   assert.ok(guide(h))
   await h.click(button(h, 'Explorer la carte'))
@@ -444,7 +453,7 @@ test('the footer offers feedback while loading, with a selection, inside Scolo a
     assert.equal(h.byClass('motion-control').length, 0)
   }
   const h = await mountPage(t, loading => {
-    assert.equal(loading.byClass('world-loading').length, 1)
+    assert.equal(loading.byClass('maco-loading').length, 1)
     assertMapFooter(loading)
   })
   assertMapFooter(h)
@@ -453,6 +462,10 @@ test('the footer offers feedback while loading, with a selection, inside Scolo a
   assertMapFooter(h)
   await h.click(h.byClass('enter-depot')[0])
   assert.equal(h.route.query.lieu, 'scolo')
+  assert.equal(h.text(h.byClass('maco-status')[0]), 'Ouverture de la maison…')
+  h.all(node => node.props['data-interior'] === 'scolo')[0].props.onReady()
+  await Vue.nextTick()
+  assert.equal(h.byClass('maco-loading').length, 0)
   assertMapFooter(h)
   await h.click(h.byClass('world-back')[0])
   assert.equal(h.route.query.lieu, undefined)

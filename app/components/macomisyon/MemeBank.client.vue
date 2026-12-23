@@ -5,7 +5,7 @@ import { admissionsFor, bankProject, bankSituation, bankSteps as steps, countFor
 import { registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
 const props = defineProps({ paused: { type: Boolean, default: false }, state: { type: Object, required: true } })
-const emit = defineEmits(['unavailable', 'action'])
+const emit = defineEmits(['unavailable', 'action', 'ready'])
 const surface = ref(null)
 const markers = ref([])
 const panel = ref(null)
@@ -133,6 +133,7 @@ onMounted(async () => {
     })
     world.setPaused(props.paused)
     world.setState(props.state, { animate: false })
+    emit('ready')
   } catch { world?.dispose(); world = null; error.value = true }
   finally { if (alive) loading.value = false }
 })
@@ -151,8 +152,7 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
           </button>
         </template>
       </div>
-      <div v-if="loading" class="depot-fallback" role="status"><p>Ouverture des guichets…</p></div>
-      <div v-else-if="error" class="depot-fallback" role="status"><GameIcon name="tape" :size="48" /><h2>La banque reste ouverte.</h2><p>La vue 3D est indisponible. Les trois étapes restent accessibles dans les Komisyon.</p><button type="button" class="depot-action" @click="openPanel('inventory')">Voir les trois étapes</button></div>
+      <div v-if="error" class="depot-fallback" role="status"><GameIcon name="tape" :size="48" /><h2>La banque reste ouverte.</h2><p>La vue 3D est indisponible. Les trois étapes restent accessibles dans les Komisyon.</p><button type="button" class="depot-action" @click="openPanel('inventory')">Voir les trois étapes</button></div>
       <div class="depot-scene-tools">
         <button type="button" aria-label="Zoomer dans la banque" :disabled="error || loading" @click="world?.zoomBy(1.22)"><GameIcon name="plus" /></button>
         <button type="button" aria-label="Dézoomer dans la banque" :disabled="error || loading" @click="world?.zoomBy(1 / 1.22)"><GameIcon name="minus" /></button>

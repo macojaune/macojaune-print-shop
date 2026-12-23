@@ -13,7 +13,7 @@ const props = defineProps({
   simulated: Boolean,
   paused: Boolean,
 })
-const emit = defineEmits(['unavailable'])
+const emit = defineEmits(['unavailable', 'ready'])
 const scene = ref(null)
 const panel = ref(null)
 const games = computed(() => scoloGames(props.feed, props.feedStatus === 'ready' ? props.state : null))
@@ -57,12 +57,11 @@ function escape(event) {
       <ScoloBoard v-show="!panel" :days="days" :feed="feed" />
       <MacomisyonScoloDiorama
         ref="scene" :games="games" :completed="state.completed" :selected="current?.id" :paused="paused || !!panel"
-        @select="id => open('mission', id)" @ready="ready = true; unavailable = false" @error="unavailable = true"
+        @select="id => open('mission', id)" @ready="ready = true; unavailable = false; emit('ready')" @error="unavailable = true"
       />
       <div v-if="unavailable" class="depot-fallback" role="status">
         <GameIcon name="home" /><p>La 3D est indisponible. Ouverture des mini-jeux dans le carnet…</p>
       </div>
-      <div v-else-if="!ready" class="depot-fallback" role="status"><p>On ouvre les volets…</p></div>
       <Teleport v-if="ready && !unavailable && !panel" to="#scolo-tools">
         <div class="house-tools">
           <button type="button" aria-label="Zoomer dans la maison" @click="scene?.zoomBy(1.22)"><GameIcon name="plus" /></button>
