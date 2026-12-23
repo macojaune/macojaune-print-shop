@@ -7,7 +7,7 @@ import { createJarryRoadworks } from './jarry-roadworks.js'
 import { LANDMARK_SITES } from './jarry-landmark-sites.js'
 import { groundHeight, padPoint, siteFoundations, siteHeights } from './jarry-elevation.js'
 import { createGroundPan } from './jarry-touch.js'
-import { projectStreetLabels } from './jarry-streets.js'
+import { projectStreetLabels, streetsBehind } from './jarry-streets.js'
 import { BANK_POSITION, BANK_SCALE, createBankExterior } from './bank/exterior.js'
 
 /** A playable miniature on the real Jarry footprint; project buildings remain fictional. */
@@ -44,8 +44,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   controls.enableDamping = false
   controls.screenSpacePanning = false
   controls.minZoom = 0.6
-  const mapMaxZoom = 48
-  controls.maxZoom = mapMaxZoom
+  controls.maxZoom = 48
   controls.zoomSpeed = 0.85
   controls.panSpeed = 0.8
   controls.mouseButtons.LEFT = THREE.MOUSE.PAN
@@ -141,6 +140,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   const boulevardCurve = terrain.trafficCurve
   const landmarks = createJarryLandmarks(LANDMARK_SITES)
   scene.add(landmarks.group)
+  const hiddenStreets = streetsBehind(landmarks.occluders, viewOffset)
   const movingTruck = landmarks.group.getObjectByName('scolo-moving-truck')
   const roadworks = createJarryRoadworks()
   scene.add(roadworks.group)
@@ -333,7 +333,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
       previousLabels=labels
       onLabels(labels)
     }
-    onStreetLabels(projectStreetLabels(camera,width,height,labels))
+    onStreetLabels(projectStreetLabels(camera,width,height,labels,hiddenStreets))
   }
   function render() {
     if(disposed||!active||!pageVisible) return
@@ -439,8 +439,6 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     })
   }
   function constrainPan() {
-    // Let a close-up zoom out smoothly after its card closes.
-    if (selectedProject !== 'slop-ou-pwop' && camera.zoom <= mapMaxZoom) controls.maxZoom = mapMaxZoom
     const old=controls.target.clone()
     controls.target.x=THREE.MathUtils.clamp(controls.target.x,WORLD_BOUNDS.minX,WORLD_BOUNDS.maxX)
     // Keep the terrain height of the selected place while panning in X/Z.
@@ -608,8 +606,6 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   }
   function setSelected(id) {
     selectedProject = id
-    if (id === 'slop-ou-pwop') controls.maxZoom = 192
-    else if (camera.zoom <= mapMaxZoom) controls.maxZoom = mapMaxZoom
     requestRender()
   }
   function focusProject(id) {
@@ -617,21 +613,12 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     if (!targets[id]) return Promise.resolve()
     const target = targets[id].clone()
     const frame = landmarks.focusWidths[id]
-    let span = frame ? Math.max(frame, frame * width / height) : Math.max(22, 25 * width / height)
-    if (id === 'slop-ou-pwop') {
-      // The roadside print is much smaller than a building. Keep it clear of
-      // the side panel, or fit both the marker and the wall above a bottom sheet.
-      if (bottomInset) {
-        const headroom = Math.max(1, (height - bottomInset) / 2 - 88)
-        span = Math.max(span, width / headroom)
-      } else {
-        target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), .69)
-        target.y += .36
-        span = Math.max(span, 3.2)
-      }
-    }
+    // A bottom sheet leaves less height for the landmark above it.
+    const span = frame ? Math.max(frame, frame * width / (height - Math.min(bottomInset, height * .75))) : Math.max(22, 25 * width / height)
+    // On a wide screen the place window opens right of centre: move the landmark left of it.
+    if (frame && !bottomInset && width >= 900) target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), span * .17)
     const zoom = (camera.right - camera.left) / span * (id === 'memebank' ? 1.4 : 1)
-    return moveTo(target, THREE.MathUtils.clamp(zoom, controls.minZoom, id === 'slop-ou-pwop' ? controls.maxZoom : mapMaxZoom))
+    return moveTo(target, THREE.MathUtils.clamp(zoom, controls.minZoom, controls.maxZoom))
   }
   updateAnimation(0)
   resize()

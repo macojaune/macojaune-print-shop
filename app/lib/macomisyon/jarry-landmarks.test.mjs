@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { geographicPoint, geography, METRES_PER_UNIT, WORLD_BOUNDS } from './jarry-geography.js'
+import { geography, METRES_PER_UNIT, PROJECT_SITES, WORLD_BOUNDS } from './jarry-geography.js'
 import { DRY_SURFACE_LIFTS, drySurfaceHeight, groundHeight } from './jarry-elevation.js'
 import surfaces from './data/jarry-surfaces.json' with { type: 'json' }
 import { LANDMARK_SITES, REPLACED_BUILDING_IDS } from './jarry-landmark-sites.js'
 import { createJarryLandmarks } from './jarry-landmarks.js'
 import { createJarryRoadworks } from './jarry-roadworks.js'
+import { streetsBehind } from './jarry-streets.js'
 
 function inRing(x, z, ring) {
   let inside = false
@@ -18,60 +19,73 @@ function inRing(x, z, ring) {
 }
 const contains = (x, z, polygon) => inRing(x, z, polygon.outer) && !polygon.holes.some(ring => inRing(x, z, ring))
 
-test('MAGGMA replaces only the chosen small U and its whole base fits inside it', () => {
+const localPoint = (site, u, v) => {
+  const angle = site.angle || 0
+  return [site.x + u * Math.cos(angle) + v * Math.sin(angle), site.z - u * Math.sin(angle) + v * Math.cos(angle)]
+}
+function roadDistance(x, z, roads) {
+  let distance = Infinity
+  for (const road of roads) for (let i = 1; i < road.points.length; i++) {
+    const a = road.points[i - 1], b = road.points[i], sx = b[0] - a[0], sz = b[1] - a[1]
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (z - a[1]) * sz) / (sx * sx + sz * sz || 1)))
+    distance = Math.min(distance, Math.hypot(x - a[0] - t * sx, z - a[1] - t * sz))
+  }
+  return distance
+}
+
+test('the volcano dominates the map, swallows its blocks and leaves the boulevard open', () => {
   const site = LANDMARK_SITES['maggma-studio']
-  assert.deepEqual(site.replaceBuildings, ['way/131121970/0'])
-  for (const rejected of ['way/344294859/0', 'way/131135266/0']) assert.equal(REPLACED_BUILDING_IDS.has(rejected), false, 'The rejected A/B buildings must remain')
-  const source = geography.buildings.find(building => building.id === site.replaceBuildings[0])
-  const landmarks = createJarryLandmarks({ 'maggma-studio': site })
+  const landmarks = createJarryLandmarks(LANDMARK_SITES)
   try {
-    const outline = landmarks.counts.locations['maggma-studio'].footprint.outline
-    for (let i = 0; i < outline.length; i++) for (let step = 0; step <= 20; step++) {
-      const a = outline[i], b = outline[(i + 1) % outline.length], t = step / 20
-      const dx = a[0] + (b[0] - a[0]) * t, dz = a[1] + (b[1] - a[1]) * t
-      const x = site.x + dx * Math.cos(site.angle) + dz * Math.sin(site.angle)
-      const z = site.z - dx * Math.sin(site.angle) + dz * Math.cos(site.angle)
-      assert.ok(contains(x, z, source), 'The volcano leaves its source footprint')
+    const size = id => {
+      const box = new THREE.Box3().setFromObject(landmarks.group.getObjectByName(id))
+      return box.getSize(new THREE.Vector3())
+    }
+    const rock = size('rock')
+    assert.ok(rock.y * METRES_PER_UNIT > 590, 'The volcano is about 600 m high')
+    for (const id of ['scolo-house', 'slop-ou-pwop', 'omasla-courtyard']) assert.ok(rock.y > size(id).y * 2, `${id} must not rival the volcano`)
+    // The small U chosen by Marvin for the studio disappears under the slopes.
+    assert.ok(REPLACED_BUILDING_IDS.has('way/131121970/0'))
+    const boulevard = geography.roads.filter(road => /^Boulevard/.test(road.name || ''))
+    assert.ok(roadDistance(site.x, site.z, boulevard) > rock.x / 2, 'The boulevard and its traffic skirt the mountain')
+    const base = landmarks.counts.locations['maggma-studio'].y
+    for (let i = 0; i < 40; i++) {
+      const [x, z] = localPoint(site, Math.cos(i * Math.PI / 20) * 13, Math.sin(i * Math.PI / 20) * 13)
+      assert.ok(groundHeight(x, z) >= base, 'The foot of the volcano never floats')
     }
   } finally { landmarks.dispose() }
 })
 
-test('new landmark footprints stay on mapped dry land and preserve neighbouring buildings and vegetation', () => {
+test('oversized landmarks stay on dry land, clear of named streets, mangrove and other places', () => {
   const landmarks = createJarryLandmarks(LANDMARK_SITES)
+  const streets = geography.roads.filter(road => road.class !== 'service')
   try {
+    const places = Object.entries({ ...PROJECT_SITES, ...LANDMARK_SITES })
     for (const [id, site] of Object.entries(LANDMARK_SITES)) {
-      const { footprint } = landmarks.counts.locations[id], angle = site.angle || 0
+      const { footprint } = landmarks.counts.locations[id]
+      const volcano = id === 'maggma-studio'
+      for (const [other, place] of places) if (other !== id) {
+        assert.ok(Math.hypot(place.x - site.x, place.z - site.z) > Math.max(footprint.width, footprint.depth) / 2 + 4, `${id} covers ${other}`)
+      }
       for (let u = 0; u <= 12; u++) for (let v = 0; v <= 12; v++) {
-        const dx = (u / 12 - .5) * footprint.width, dz = (v / 12 - .5) * footprint.depth
-        // The volcano occupies its outline, not the whole bounding rectangle.
-        if (footprint.outline && !inRing(dx, dz, footprint.outline)) continue
-        const x = site.x + dx * Math.cos(angle) + dz * Math.sin(angle)
-        const z = site.z - dx * Math.sin(angle) + dz * Math.cos(angle)
+        const dx = u / 12 - .5, dz = v / 12 - .5
+        if (volcano && Math.hypot(dx, dz) > .5) continue
+        const [x, z] = localPoint(site, dx * footprint.width, dz * footprint.depth)
         assert.ok(x > WORLD_BOUNDS.minX && x < WORLD_BOUNDS.maxX && z > WORLD_BOUNDS.minZ && z < WORLD_BOUNDS.maxZ, `${id}: outside map crop`)
         assert.ok(geography.land.some(polygon => contains(x, z, polygon)), `${id}: outside land`)
         assert.ok(!geography.water.some(polygon => contains(x, z, polygon)), `${id}: in water`)
+        // The volcano may crush anything on its way; the others keep their surroundings.
+        if (volcano) continue
         assert.ok(!geography.vegetation.some(polygon => contains(x, z, polygon)), `${id}: in vegetation`)
-        assert.ok(!geography.buildings.some(polygon => !site.replaceBuildings.includes(polygon.id) && contains(x, z, polygon)), `${id}: intersects an unrelated building`)
-        for (const road of geography.roads) for (let i = 1; i < road.points.length; i++) {
-          const a = road.points[i - 1], b = road.points[i], sx = b[0] - a[0], sz = b[1] - a[1]
-          const t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (z - a[1]) * sz) / (sx * sx + sz * sz || 1)))
-          const clearance = Math.hypot(x - a[0] - t * sx, z - a[1] - t * sz)
-          assert.ok(clearance > .26, `${id}: within five metres of a road axis`)
-          if (id === 'slop-ou-pwop') assert.ok(clearance > .43, 'Leave four metres beyond the 9.2 m expressway')
-        }
+        assert.ok(!geography.buildings.some(polygon => !REPLACED_BUILDING_IDS.has(polygon.id) && contains(x, z, polygon)), `${id}: intersects a building still drawn`)
+        assert.ok(roadDistance(x, z, streets) > .26, `${id}: within five metres of a street axis`)
       }
     }
-    assert.equal(geography.buildings.filter(building => REPLACED_BUILDING_IDS.has(building.id)).length, REPLACED_BUILDING_IDS.size)
-    assert.equal(LANDMARK_SITES.kokolo.replaceBuildings.length, 0)
-    assert.equal(LANDMARK_SITES.omasla.replaceBuildings.length, 0)
   } finally { landmarks.dispose() }
 })
 
-test('the roadside wall faces the camera, fits its pad and clears the roundabout barriers', () => {
+test('the giant board faces the camera, fits its pad and clears the roundabout barriers', () => {
   const id = 'slop-ou-pwop', site = LANDMARK_SITES[id]
-  const centre = geographicPoint(-61.57080966792664, 16.2548421057647)
-  assert.ok(Math.hypot(site.x - centre.x, site.z - centre.z) * METRES_PER_UNIT < 75)
-  assert.deepEqual(site.replaceBuildings, [])
   const landmarks = createJarryLandmarks({ [id]: site })
   const works = createJarryRoadworks()
   try {
@@ -82,9 +96,11 @@ test('the roadside wall faces the camera, fits its pad and clears the roundabout
     for (const mesh of model.children) {
       mesh.geometry.computeBoundingBox()
       const { min, max } = mesh.geometry.boundingBox
-      assert.ok(Math.max(-min.x, max.x) <= footprint.width / 2 + 1e-6)
-      assert.ok(Math.max(-min.z, max.z) <= footprint.depth / 2 + 1e-6)
+      assert.ok(Math.max(-min.x, max.x) * site.scale <= footprint.width / 2 + 1e-6)
+      assert.ok(Math.max(-min.z, max.z) * site.scale <= footprint.depth / 2 + 1e-6)
     }
+    // Ten presses on "+" show about 62 units across a 390 px phone.
+    assert.ok(footprint.width / 62 * 390 > 60, 'The board can be recognised on a phone')
     const prints = model.children.find(mesh => mesh.material.map)
     assert.equal(prints.geometry.index.count, 11 * 6, 'One billboard and ten separate posters')
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion)
@@ -93,6 +109,17 @@ test('the roadside wall faces the camera, fits its pad and clears the roundabout
     assert.equal(landmarks.pickables[0].userData.projectId, id)
     assert.ok(landmarks.counts.meshes <= 4, 'Batch the frame and the print sheet')
   } finally { landmarks.dispose(); works.dispose() }
+})
+
+test('street names never float over the volcano or the giant board', () => {
+  const landmarks = createJarryLandmarks(LANDMARK_SITES)
+  try {
+    const hidden = streetsBehind(landmarks.occluders, new THREE.Vector3(90, 215, 280))
+    assert.ok(hidden.size > 0)
+    assert.ok(hidden.has('way/55257815/0'), 'Rue de l’Industrie runs under the volcano')
+    const named = geography.roads.filter(road => road.name && hidden.has(road.id))
+    assert.ok(named.length < geography.roads.filter(road => road.name).length * .15, 'Other streets keep their names')
+  } finally { landmarks.dispose() }
 })
 
 test('the parked car follows its terrain and hidden markers cannot reserve overview label space', () => {
@@ -110,7 +137,8 @@ test('the parked car follows its terrain and hidden markers cannot reserve overv
     assert.ok(marker.labelOffset >= 24, 'The marker stem must leave the small car visible')
     for (const [id, target] of Object.entries(landmarks.targets)) {
       assert.ok(target.toArray().every(Number.isFinite), `${id}: invalid camera target`)
-      assert.ok(Math.abs(target.y - landmarks.counts.locations[id].y) < 1e-8)
+      const { y } = landmarks.counts.locations[id], marker = landmarks.markers.find(marker => marker.id === id)
+      assert.ok(target.y >= y && target.y < marker.position.y, `${id}: the camera aims between the ground and the marker`)
     }
   } finally { landmarks.dispose() }
 })
@@ -163,7 +191,8 @@ test('all foundations join the terrain and every new GPU resource is disposed ex
       }
     }
   })
-  assert.equal(foundations, Object.keys(LANDMARK_SITES).length - 1)
+  // The parked car follows the slope and the volcano grows straight out of it.
+  assert.equal(foundations, Object.keys(LANDMARK_SITES).length - 2)
   const disposed = new Map([...resources].map(resource => [resource, 0]))
   resources.forEach(resource => resource.addEventListener('dispose', () => disposed.set(resource, disposed.get(resource) + 1)))
   landmarks.dispose()
