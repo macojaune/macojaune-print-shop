@@ -6,7 +6,7 @@ import StudioStage from './StudioStage.vue'
 defineProps({
   project: { type: Object, required: true },
   stages: { type: Array, required: true },
-  spots: { type: Array, required: true },
+  photos: { type: Array, required: true },
 })
 </script>
 
@@ -23,10 +23,10 @@ defineProps({
       <summary><span>{{ stage.title }}</span><small>{{ stage.completed ? 'Fait' : 'À faire' }}</small><GameIcon name="arrow" /></summary>
       <StudioStage :stage="stage" />
     </details>
-    <template v-if="spots.length">
+    <template v-if="photos.length">
       <h3>Les tirages qui sèchent</h3>
       <ul>
-        <li v-for="spot in spots" :key="spot.slug"><h4>{{ spot.title }}</h4><StudioSpot :spot="spot" :src="spot.image" /></li>
+        <li v-for="photo in photos" :key="photo.id"><h4>{{ photo.title }}</h4><StudioSpot :spot="photo" /></li>
       </ul>
     </template>
   </section>

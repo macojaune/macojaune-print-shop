@@ -53,9 +53,12 @@ try {
     assert.equal(await probe.locator('#camera a').count(), 0)
     console.log('PASS porte fermée,', seen.length, 'réponses contrôlées')
   } else {
-    const count = feed.spots.length
-    for (const spot of feed.spots) {
-      const photo = await probe.request.get(at(spot.photo))
+    const known = new Map(feed.photos.map(photo => [photo.title.toLowerCase(), photo]))
+    const more = await probe.request.get(at(`/api/macomisyon/studio/photos?seed=${feed.seed}&offset=${feed.photos.length}`))
+    assert.equal((await more.json()).photos.length, 12)
+    assert.equal((await probe.request.get(at('/api/macomisyon/studio/photos?seed=x&offset=-1'))).status(), 400)
+    for (const { photo: path } of feed.photos) {
+      const photo = await probe.request.get(at(path))
       assert.equal(photo.status(), 200)
       assert.match(photo.headers()['content-type'], /^image\//)
     }
@@ -64,6 +67,10 @@ try {
     for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
       const reduced = width === 320
       const page = await pageFor(width, height, { reducedMotion: reduced ? 'reduce' : 'no-preference' })
+      page.on('response', async item => {
+        if (!/\/api\/macomisyon\/studio(?:\/photos\?|$)/.test(item.url())) return
+        for (const photo of (await item.json().catch(() => ({}))).photos ?? []) known.set(photo.title.toLowerCase(), photo)
+      })
       await page.goto(scene)
       const house = page.locator('.studio-house')
       const button = name => house.getByRole('button', { name, exact: true })
@@ -71,7 +78,7 @@ try {
       await house.locator('.studio-marker').first().waitFor()
       await settled(page)
       const markers = house.locator('.studio-marker')
-      assert.equal(await markers.count(), feed.stages.length)
+      assert.equal(await markers.count(), feed.stages.length + 1)
       const boxes = await markers.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
       for (const [i, a] of boxes.entries()) {
         assert.ok(a.width >= 44 && a.height >= 44 && a.left >= 0 && a.right <= width, 'repère hors écran')
@@ -85,30 +92,30 @@ try {
       await page.screenshot({ path: `${output}/studio-${width}.png` })
 
       // The main gesture, with the button then on the camera itself.
-      const before = await house.locator('.backdrop').innerText()
-      if (width === 1440) { await button('Déclencher').focus(); await page.keyboard.press('Enter') } else await button('Déclencher').tap()
+      const before = await house.locator('.latest').innerText()
+      if (width === 1440) { await button('Prendre une photo').focus(); await page.keyboard.press('Enter') } else await button('Prendre une photo').tap()
       if (reduced) assert.equal(await house.locator('.flash').isVisible(), false)
       assert.equal(await house.getAttribute('data-shots'), '1')
-      assert.notEqual(await house.locator('.backdrop').innerText(), before)
+      assert.notEqual(await house.locator('.latest').innerText(), before)
       await settled(page)
-      for (let shot = 2; shot < count; shot++) { await button('Déclencher').click(); await page.waitForTimeout(1000) }
+      for (let shot = 2; shot <= 9; shot++) { await button('Prendre une photo').click(); await page.waitForTimeout(1000) }
       await settled(page)
       await page.screenshot({ path: `${output}/tirages-${width}.png` })
 
-      await house.locator('.backdrop').click()
+      await house.locator('.latest').click()
       const name = await title.innerText()
-      const spot = feed.spots.find(item => item.title.toLowerCase() === name.toLowerCase())
+      const spot = known.get(name.toLowerCase())
       assert.ok(spot, name)
       assert.equal(await house.locator('.studio-spot > a').getAttribute('href'), spot.url)
       assert.match(await house.locator('figcaption').innerText(), new RegExp(spot.creditName))
       await page.waitForFunction(() => document.querySelector('.studio-spot img')?.naturalWidth > 0)
       await page.waitForTimeout(300)
       await page.screenshot({ path: `${output}/tirage-${width}.png` })
-      await house.getByRole('button', { name: /Mes tirages/ }).click()
-      assert.equal(await house.locator('.depot-inventory button').count(), count)
+      await house.getByRole('button', { name: 'Toutes les photos du fil' }).click()
+      assert.equal(await house.locator('.depot-inventory button').count(), 6)
       await page.keyboard.press('Escape')
       assert.equal(await house.locator('.depot-panel').count(), 0)
-      assert.ok(await house.locator('.backdrop').evaluate(node => document.activeElement === node), 'focus perdu')
+      assert.ok(await house.locator('.latest').evaluate(node => document.activeElement === node), 'focus perdu')
 
       await button('Le projet').click()
       assert.match(await house.locator('.depot-panel').innerText(), /shootareas/i)
@@ -131,7 +138,7 @@ try {
       await page.keyboard.press('Escape')
 
       if (await page.locator('.maco-dev-toggle').count()) {
-        await devAction(page, 'studio:visits')
+        await devAction(page, 'studio:reviews')
         assert.equal(await house.getAttribute('data-completed'), '1')
         await devAction(page, 'studio:ready')
         assert.equal(await house.getAttribute('data-ready'), 'true')
@@ -162,7 +169,7 @@ try {
       await book.locator('summary').first().focus()
       await book.keyboard.press('Space')
       await book.locator('.studio-stage').first().waitFor()
-      assert.equal(await book.locator('.studio-spot').count(), count)
+      assert.equal(await book.locator('.studio-spot').count(), 6)
       await noOverflow(book)
       await book.locator('.studio-spot').last().scrollIntoViewIfNeeded()
       await book.waitForTimeout(1500)

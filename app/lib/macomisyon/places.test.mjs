@@ -707,8 +707,8 @@ test('Scolo opens without WebGL and returns to the selected house without advanc
 })
 
 const openStudio = {
-  open: true, project: { title: 'Projet secret', description: '', action: '', url: 'https://example.test' }, spots: [], counts: null,
-  stages: [{ id: 'visits', label: 'Curieux', title: 'Les curieux', goal: 2 }, { id: 'spots', label: 'Repérages', title: 'Le mur', goal: 5 }],
+  open: true, project: { title: 'Projet secret', description: '', action: '', url: 'https://example.test' }, photos: [], total: 0, seed: 1, counts: null,
+  stages: [{ id: 'reviews', label: 'Lumière', title: 'La lumière', goal: 2 }, { id: 'spots', label: 'Repérages', title: 'Le mur', goal: 5 }],
 }
 
 test('the closed studio keeps its padlock, offers no simulation and ignores a direct link', async t => {
@@ -743,13 +743,13 @@ test('the open studio names its project inside only, and simulates its stages fr
   const h = await mountPage(t, undefined, undefined, undefined, { readStudio: () => openStudio })
   await h.select('La maison sur l’eau')
   assert.doesNotMatch(h.text(h.root), /Projet secret/)
-  await h.devAction('studio', 'visits-add')
+  await h.devAction('studio', 'reviews-add')
   await h.click(h.byClass('enter-depot')[0])
   assert.equal(h.route.query.lieu, 'studio')
   const inside = () => h.all(node => node.props['data-interior'] === 'studio')[0]
   assert.match(h.text(inside()), /Projet secret/)
   assert.deepEqual([inside().props['data-done'], inside().props['data-simulated']], [0, true])
-  await h.devAction('studio', 'visits-add')
+  await h.devAction('studio', 'reviews-add')
   assert.equal(inside().props['data-done'], 1)
   await h.devAction('studio', 'ready')
   assert.equal(inside().props['data-done'], 2)

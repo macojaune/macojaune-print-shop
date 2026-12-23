@@ -36,3 +36,39 @@ export function createStudioSimulation({ storage = browserStorage() } = {}) {
     clear: () => save(null),
   }
 }
+
+/**
+ * An endless supply of photos. `more(offset)` reads the following ones. While
+ * it is slow or offline, the photos already seen come back.
+ */
+export function createPhotoRoll(first, more = async () => []) {
+  const known = new Map(first.map(photo => [photo.id, photo]))
+  const queue = [...first]
+  let offset = first.length
+  let loading = null
+  function refill() {
+    if (queue.length > 6 || loading) return loading
+    loading = more(offset).then(photos => {
+      offset += photos.length
+      for (const photo of photos) known.set(photo.id, photo)
+      queue.push(...photos)
+    }).catch(() => { /* Next shot tries again. */ }).finally(() => { loading = null })
+    return loading
+  }
+  // A new print never repeats one that still hangs, unless there is no other.
+  function pick(hung) {
+    const fresh = photo => !hung.includes(photo.id)
+    if (!queue.some(fresh)) queue.push(...[...known.values()].filter(fresh))
+    if (!queue.length) queue.push(...known.values())
+    return Math.max(0, queue.findIndex(fresh))
+  }
+  return {
+    next(hung = []) {
+      const [photo] = queue.splice(pick(hung), 1)
+      refill()
+      return photo
+    },
+    peek: (hung = []) => queue[pick(hung)],
+    refill,
+  }
+}

@@ -99,13 +99,15 @@ function resumeEncounters() {
   try { localStorage.removeItem(overrideKey) } catch { /* Memory-only simulation. */ }
 }
 type StudioStage = { id: string, label: string, title: string, goal: number, unit: string, todo: string, done: string, action: string, url: string }
-type StudioSpot = { slug: string, title: string, city: string, image: string, photo: string, creditName: string, creditUrl: string | null, url: string }
+type StudioPhoto = { id: string, slug: string, title: string, city: string, photo: string, creditName: string, creditUrl: string | null, url: string }
 type StudioCounts = Record<string, number | null>
 type StudioFeed = { open: false } | {
   open: true
   project: { title: string, description: string, action: string, url: string }
   stages: StudioStage[]
-  spots: StudioSpot[]
+  photos: StudioPhoto[]
+  total: number
+  seed: number
   counts: StudioCounts | null
 }
 const studioFeed = shallowRef<StudioFeed | null>(null)
@@ -128,6 +130,9 @@ async function refreshStudio() {
     fetchingStudio = false
     studioChecked.value = true
   }
+}
+async function moreStudioPhotos(seed: number, offset: number) {
+  return (await $fetch<{ photos: StudioPhoto[] }>('/api/macomisyon/studio/photos', { query: { seed, offset }, timeout: 8000, retry: 0 })).photos
 }
 const bankLoaded = computed(() => bankFeed.value !== null)
 const bankUnlocked = computed(() => bankState.value.completed.includes('curiosity'))
@@ -609,7 +614,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
         </div>
 
         <LazyMacomisyonScoloHouse v-if="inScolo" :inert="loadingInterior" :state="scoloState" :feed="houseFeed" :simulated="!!simulatedHouse" :feed-status="simulatedHouse ? 'ready' : feedStatus" @ready="interiorReady = true" @unavailable="interiorError = $event" />
-        <LazyMacomisyonStudioHouse v-if="inStudio && studio" :inert="loadingInterior" :project="studio.project" :stages="studioProgress" :spots="studio.spots" :simulated="!!simulatedStudio" @ready="interiorReady = true" @unavailable="interiorError = $event" />
+        <LazyMacomisyonStudioHouse v-if="inStudio && studio" :inert="loadingInterior" :project="studio.project" :stages="studioProgress" :photos="studio.photos" :total="studio.total" :seed="studio.seed" :more="moreStudioPhotos" :simulated="!!simulatedStudio" @ready="interiorReady = true" @unavailable="interiorError = $event" />
         <ClientOnly v-if="inBank">
           <LazyMacomisyonMemeBank :inert="loadingInterior" :state="bankState" @ready="interiorReady = true" @unavailable="interiorError = $event" @action="bankAction" />
         </ClientOnly>

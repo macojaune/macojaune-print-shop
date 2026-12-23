@@ -3,49 +3,66 @@ import { computed, nextTick, ref, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
 import StudioSpot from './StudioSpot.vue'
 import StudioStage from './StudioStage.vue'
-import { studioReady } from '../../lib/macomisyon/studio/model.js'
+import { createPhotoRoll, studioReady } from '../../lib/macomisyon/studio/model.js'
 
 const props = defineProps({
   project: { type: Object, required: true },
   stages: { type: Array, required: true },
-  spots: { type: Array, required: true },
+  photos: { type: Array, required: true },
+  total: { type: Number, default: 0 },
+  seed: { type: Number, default: 0 },
+  more: { type: Function, default: async () => [] },
   simulated: Boolean,
 })
 const emit = defineEmits(['unavailable', 'ready'])
 
 // One remark per pose of the model, in the order of the scene.
 const remarks = ['Raté, il a cligné des yeux.', 'Il regardait ailleurs.', 'Il a bâillé. Évidemment.', 'Il est sorti du cadre.', 'De dos. C’est un choix.', 'Maintenant, il boude.']
-// The feed may refresh during a visit. Prints keep the list they started with.
-const spots = props.spots
+// The feed may refresh during a visit. The roll keeps the draw it started with.
+const seed = props.seed
+const roll = createPhotoRoll(props.photos, offset => props.more(seed, offset))
 const scene = ref(null)
 const shots = ref(0)
-const taken = ref(spots.length ? [0] : [])
-const current = ref(spots.length > 1 ? 1 : 0)
-const backdrop = computed(() => spots[current.value])
+// The first photo already hangs, as an example. Then each one takes the oldest place.
+const line = ref(Array.from({ length: 6 }, (_, slot) => slot || !props.photos.length ? null : { ...roll.next(), slot }))
+const latest = ref(line.value[0])
+const hanging = computed(() => line.value.filter(Boolean))
+const hungIds = () => hanging.value.map(photo => photo.id)
 const ready = computed(() => studioReady(props.stages))
 const doneCount = computed(() => props.stages.filter(stage => stage.completed).length)
 const remark = computed(() => shots.value ? remarks[shots.value % remarks.length]
-  : ready.value ? 'Silence, on tourne !' : 'Le pélican est prêt. Toi ?')
+  : ready.value ? 'Silence, on tourne !' : 'Le pélican pose. À toi !')
 let lastShot = -Infinity
 function shoot() {
   const now = performance.now()
   // Spaced flashes also stay comfortable for light-sensitive visitors.
   if (panel.value || !loaded.value || now - lastShot < 900) return
   lastShot = now
-  const shot = current.value
-  // Unseen places come first, then the backdrops start over.
-  const order = spots.map((_, step) => (shot + step + 1) % spots.length)
-  const next = order.find(index => index !== shot && !taken.value.includes(index)) ?? order[0] ?? 0
-  if (spots.length && !taken.value.includes(shot)) taken.value = [...taken.value, shot]
-  current.value = next
   shots.value++
-  scene.value?.shoot(shot, next)
+  const photo = roll.next(hungIds())
+  if (!photo) return
+  const slot = shots.value % line.value.length
+  latest.value = { ...photo, slot }
+  line.value = line.value.map((hung, index) => index === slot ? latest.value : hung)
+  scene.value?.shoot({ slot, photo: photo.photo })
+  prepare()
+}
+function prepare() {
+  const next = roll.peek(hungIds())
+  if (next) scene.value?.preload(next.photo)
+}
+function start() {
+  loaded.value = true
+  unavailable.value = false
+  emit('ready')
+  roll.refill()
+  prepare()
 }
 
 const panel = ref(null)
 const selected = ref(null)
 const stage = computed(() => props.stages.find(item => item.id === selected.value))
-const spot = computed(() => spots[selected.value])
+const spot = computed(() => line.value[selected.value])
 const heading = ref(null)
 const stagesButton = ref(null)
 const loaded = ref(false)
@@ -71,16 +88,16 @@ function escape(event) {
   event.stopPropagation()
   close()
 }
-const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot: 'Tirage', prints: 'Le fil', project: 'Le projet' })[panel.value])
+const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot: 'Polaroid', prints: 'Le fil', project: 'Le projet' })[panel.value])
 </script>
 
 <template>
   <section class="depot-q studio-house" :data-completed="doneCount" :data-ready="ready" :data-shots="shots" aria-label="La maison sur l’eau" @keydown.esc="escape">
     <div class="depot-viewport" :inert="!!panel">
       <MacomisyonStudioDiorama
-        ref="scene" :stages="stages" :photos="spots.map(item => item.photo)" :current="current" :taken="taken"
-        :selected="stage?.id" :paused="!!panel" @select="id => open('stage', id)" @print="index => open('spot', index)"
-        @shoot="shoot" @ready="loaded = true; unavailable = false; emit('ready')" @error="unavailable = true"
+        ref="scene" :stages="stages" :photos="line.map(item => item?.photo ?? null)" :used="shots > 0"
+        :selected="stage?.id" :paused="!!panel" @select="id => open('stage', id)" @print="slot => open('spot', slot)"
+        @shoot="shoot" @ready="start" @error="unavailable = true"
       />
       <div v-if="unavailable" class="depot-fallback" role="status"><GameIcon name="camera" /><p>La 3D est indisponible. Ouverture du studio dans le carnet…</p></div>
       <Teleport v-if="loaded && !unavailable && !panel" to="#studio-tools">
@@ -96,11 +113,11 @@ const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot
       <div class="depot-status">
         <div>
           <h2 aria-live="polite">{{ remark }}</h2>
-          <button v-if="backdrop" type="button" class="backdrop" @click="open('spot', current)"><span>Au fond : <b>{{ backdrop.title }}</b></span></button>
+          <button v-if="latest" type="button" class="latest" @click="open('spot', latest.slot)"><span>Dernière photo : <b>{{ latest.title }}</b></span></button>
         </div>
       </div>
       <div class="depot-dock-actions">
-        <button id="studio-shutter" type="button" class="depot-action" :disabled="!loaded" @click="shoot"><GameIcon name="camera" />Déclencher</button>
+        <button id="studio-shutter" type="button" class="depot-action" aria-label="Prendre une photo" :disabled="!loaded" @click="shoot"><GameIcon name="camera" /><span><span class="long">Prendre une </span>photo</span></button>
         <button id="studio-stages" ref="stagesButton" type="button" class="depot-project-button" @click="open('stages')">Étapes <b>{{ doneCount }}/{{ stages.length }}</b></button>
         <button type="button" class="depot-project-button" @click="open('project')">Le projet</button>
       </div>
@@ -131,16 +148,16 @@ const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot
         </template>
         <template v-else-if="panel === 'spot' && spot">
           <h2 id="studio-panel-title" ref="heading" tabindex="-1">{{ spot.title }}</h2>
-          <StudioSpot :spot="spot" :src="spot.photo" />
-          <button type="button" class="depot-text-button" @click="open('prints')">Mes tirages ({{ taken.length }} sur {{ spots.length }})</button>
+          <StudioSpot :spot="spot" />
+          <button type="button" class="depot-text-button" @click="open('prints')">Toutes les photos du fil</button>
         </template>
         <template v-else-if="panel === 'prints'">
-          <h2 id="studio-panel-title" ref="heading" tabindex="-1">Mes tirages</h2>
-          <p>{{ taken.length < spots.length ? 'Déclenche encore pour découvrir les autres lieux.' : 'Le fil est plein. Il reste plein de lieux sur ' + project.title + '.' }}</p>
+          <h2 id="studio-panel-title" ref="heading" tabindex="-1">Sur le fil</h2>
+          <p>Chaque photo accroche un lieu au fil. Quand il est plein, la plus ancienne laisse sa place.<template v-if="total > line.length"> Il y a {{ total }} photos à découvrir.</template></p>
           <div class="depot-inventory">
-            <button v-for="index in taken" :key="index" type="button" @click="open('spot', index)">
-              <img :src="spots[index].photo" alt="" width="66" height="44">
-              <span class="depot-inventory-copy"><strong>{{ spots[index].title }}</strong><small>{{ spots[index].city }}</small></span>
+            <button v-for="item in hanging" :key="item.slot" type="button" @click="open('spot', item.slot)">
+              <img :src="item.photo" alt="" width="66" height="44">
+              <span class="depot-inventory-copy"><strong>{{ item.title }}</strong><small>{{ item.city }}</small></span>
               <GameIcon name="arrow" />
             </button>
           </div>
@@ -161,15 +178,15 @@ const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot
 .house-tools button { display: grid; place-items: center; width: 44px; height: 44px; border-left: 1px solid #ffffff24; touch-action: manipulation; }
 .house-tools button:hover { color: #ffcf43; }
 .house-tools button:focus-visible { outline: 2px solid #ffcf43; outline-offset: -3px; }
-.studio-house { min-height: 0; display: flex; flex-direction: column; background: linear-gradient(#8fd0dc, #d8efe2 46%, #ffeac4); }
+.studio-house { min-height: 0; display: flex; flex-direction: column; background: linear-gradient(#f3dfb4, #f8ead0 55%, #efd3a6); }
 .studio-house .depot-viewport { position: relative; inset: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .studio-house .depot-dock { position: relative; height: auto; padding-block: 12px; }
 .studio-house .depot-status { margin-bottom: 4px; }
 .studio-house .depot-status > div { min-width: 0; }
-.backdrop { display: flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--depot-sand); font-size: 13px; text-align: left; line-height: 1.3; }
-.backdrop b { text-decoration: underline; text-underline-offset: 3px; }
-.backdrop:hover b { color: var(--depot-yellow); }
-.studio-house .depot-dock-actions .depot-action { justify-content: center; font-size: 14px !important; }
+.latest { display: flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--depot-sand); font-size: 13px; text-align: left; line-height: 1.3; }
+.latest b { text-decoration: underline; text-underline-offset: 3px; }
+.latest:hover b { color: var(--depot-yellow); }
+.studio-house .depot-dock-actions .depot-action { justify-content: center; gap: 8px; padding-inline: 8px; font-size: 14px !important; white-space: nowrap; }
 .studio-house .depot-dock-actions .depot-action svg { margin: 0; }
 .studio-house .depot-project-button { font-size: 13px !important; white-space: nowrap; }
 .depot-project-button b { color: var(--depot-yellow); font-variant-numeric: tabular-nums; }
@@ -193,6 +210,10 @@ const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot
 @media (max-width: 699px) {
   .studio-house .depot-panel { top: auto; bottom: 0; right: 0; width: 100%; max-height: 82%; box-shadow: 0 -6px 26px #081c1644; }
 }
+@media (max-width: 374px) {
+  .depot-action .long { display: none; }
+  .depot-action > span::first-letter { text-transform: uppercase; }
+}
 @media (max-width: 350px) {
   .studio-house .depot-dock-actions { gap: 6px; }
   .studio-house .depot-dock-actions .depot-action { padding: 8px; gap: 6px; }
@@ -202,6 +223,6 @@ const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot
   .studio-house .depot-dock { height: 60px; padding-block: 6px; }
   .studio-house .depot-status { margin: 0; }
   .studio-house .depot-dock-actions { min-width: 0; }
-  .backdrop { display: none; }
+  .latest { display: none; }
 }
 </style>

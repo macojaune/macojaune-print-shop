@@ -8,11 +8,11 @@ export default defineEventHandler(async event => {
   const { studioOpen, shootareasOrigin } = useRuntimeConfig(event)
   const missing = () => createError({ statusCode: 404, statusMessage: 'Not found' })
   if (!studioEnabled(studioOpen)) throw missing()
-  const { spots } = await readStudio(studioOrigin(shootareasOrigin))
-  const spot = spots.find(item => item.slug === getRouterParam(event, 'slug'))
-  if (!spot) throw missing()
+  const { photos } = await readStudio(studioOrigin(shootareasOrigin))
+  const photo = photos.find(item => item.id === getRouterParam(event, 'id'))
+  if (!photo) throw missing()
   try {
-    const response = await fetch(spot.image, { redirect: 'error', signal: AbortSignal.timeout(8000) })
+    const response = await fetch(photo.image, { redirect: 'error', signal: AbortSignal.timeout(8000) })
     const type = response.headers.get('content-type') || ''
     if (!response.ok || !/^image\/(?:webp|jpeg)$/.test(type) || Number(response.headers.get('content-length')) > maxBytes) throw new Error('Invalid photo')
     const body = Buffer.from(await response.arrayBuffer())

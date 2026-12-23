@@ -75,7 +75,7 @@ onMounted(() => {
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
         <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :feed="data.house?.feed" :days="data.house?.days" />
-        <MacomisyonJournalStudio v-else-if="door.interior === 'studio' && data.studio.project" :project="data.studio.project" :stages="studioStages(data.studio.stages, data.studio.counts)" :spots="data.studio.spots" />
+        <MacomisyonJournalStudio v-else-if="door.interior === 'studio' && data.studio.project" :project="data.studio.project" :stages="studioStages(data.studio.stages, data.studio.counts)" :photos="data.studio.photos.slice(0, 6)" />
         <template v-else-if="door.interior === 'bank'">
           <div class="curiosity">
             <h2 v-if="!door.available">Lever le rideau</h2>

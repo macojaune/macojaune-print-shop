@@ -1,6 +1,6 @@
 # La maison sur l’eau · ShootAreas
 
-Un studio photo sur pilotis. Le grand fond montre un vrai lieu de ShootAreas. On déclenche, le pélican rate la pose, le tirage part sécher sur le fil et un autre lieu prend place derrière lui.
+Un studio photo en coupe. On déclenche, le pélican rate la pose sur son fond blanc et le polaroid d’un vrai lieu de ShootAreas s’accroche au fil. Le fil porte six photos. Quand il est plein, la plus ancienne laisse sa place, sans limite.
 
 ## Ouvrir ou fermer
 
@@ -13,56 +13,37 @@ Le code est le même partout. Modifier la variable puis redémarrer le conteneur
 
 Fermé, `GET /api/macomisyon/studio` répond `{ "open": false }` et les photos répondent 404. Le nom du projet, ses textes et ses objectifs existent uniquement dans `server/utils/studio-feed.mjs`. Un test vérifie qu’aucun fichier du navigateur ne les contient. L’accès direct `?lieu=studio` ramène à la fiche du lieu fermé.
 
-## Étapes proposées
+## Étapes
 
-Les seuils sont à valider. Ils se changent dans `stages`, dans `server/utils/studio-feed.mjs`. Retirer une ligne retire l’étape partout.
+Marvin a validé ces étapes et ces seuils le 22 décembre 2026. Ils se changent dans `stages`, dans `server/utils/studio-feed.mjs`. Retirer une ligne retire l’étape partout.
 
-| Étape | Compteur | Seuil proposé | Effet dans le studio |
+| Étape | Compteur | Seuil | Effet dans le studio |
 | --- | --- | --- | --- |
-| Les curieux sur l’eau | visites de ShootAreas | 100 | deux barques de spectateurs |
 | L’équipe au complet | comptes créés | 10 | les chaises vides trouvent leur équipe |
 | La bonne lumière | avis publiés | 5 | projecteur, guirlande et lumière du soir |
 | Le mur de repérages | lieux ajoutés par des visiteurs | 5 | cartes, punaises et fil rouge |
 
 Un compteur absent reste inconnu. L’étape affiche « À faire » et « Le compteur n’est pas encore branché », jamais un faux zéro. Le panneau Dev peut simuler chaque étape dans le navigateur. L’interface indique alors qu’il s’agit d’une simulation.
 
-## Contrat à exposer par ShootAreas
+## Photos et compteurs
 
-`GET /api/macomisyon/studio`, public, sans redirection, réponse en moins de 2,5 s :
+ShootAreas expose `GET /api/macomisyon/studio?offset=0&limit=48`, public, avec une entrée par photo visible, `total`, `nextOffset` et `counts` (`accounts`, `reviews`, `spots`). Le détail est dans le README de ShootAreas. Un avis est un commentaire sur un lieu existant, un lieu ajouté est une nouvelle fiche. Ceux des administrateurs ne comptent pas.
 
-```json
-{
-  "spots": [{
-    "slug": "plage-paul-thomas-dite-bosco",
-    "title": "Plage Paul Thomas, dite Bosco",
-    "city": "Deshaies",
-    "image": "https://cdn.macojaune.com/pictures/runs/…/detail-1280.webp",
-    "creditName": "Macojaune",
-    "creditUrl": "https://macojaune.com/series/secret-spot"
-  }],
-  "counts": { "visits": 0, "accounts": 0, "reviews": 0, "spots": 0 }
-}
-```
+Le serveur de Maco’misyon lit toutes les pages, garde le résultat cinq minutes et le partage entre les visiteurs. Il recopie champ par champ, écarte les photos inutilisables et n’envoie jamais leur adresse d’origine, qui peut contenir un identifiant de compte. Seuls `cdn.macojaune.com` et le stockage R2 de ShootAreas sont acceptés.
 
-- `spots` : uniquement des lieux publiés (`hidden_at` vide), six au plus sont affichés. Les images viennent du CDN `cdn.macojaune.com`. Préférer des photos où le lieu domine.
-- `counts.visits` : visites depuis l’ouverture, selon l’outil de mesure de ShootAreas.
-- `counts.accounts` : comptes créés, `users.getCount()` chez Clerk.
-- `counts.reviews` : `place_reviews` avec `hidden_at` vide, hors avis de l’éditeur du site.
-- `counts.spots` : `places` avec `hidden_at` vide, hors lieux ajoutés par l’éditeur du site.
-- Un compteur peut manquer. Les autres restent affichés.
-- Ne pas envoyer d’adresse, de position, de note d’accès, d’identifiant de compte ou d’email. Maco’misyon recopie champ par champ et ignore le reste.
+Chaque visite reçoit douze photos mélangées et une graine. `GET /api/macomisyon/studio/photos?seed=…&offset=12` donne les suivantes. Toutes les photos sortent une fois avant de revenir, dans un nouvel ordre.
 
-Tant que cette route n’existe pas ou renvoie des données invalides, le serveur utilise six lieux relevés sur ShootAreas le 22 décembre 2026. Il vérifie leur fiche publique et retire ceux qui répondent 404. La lecture est gardée cinq minutes et partagée entre les visiteurs.
+Tant que la route de ShootAreas ne répond pas correctement, le serveur utilise la photo de couverture des 35 lieux relevés le 22 décembre 2026, retire ceux qui ont quitté la liste publique et laisse les compteurs inconnus. DEV et PROD doivent chacun viser le ShootAreas du même environnement.
 
-Le CDN n’autorise pas ses images dans WebGL. `GET /api/macomisyon/studio/photo/<slug>` les sert depuis le même domaine, seulement pour les lieux affichés.
+Le CDN n’autorise pas ses images dans WebGL. `GET /api/macomisyon/studio/photo/<id>` les sert depuis le même domaine, seulement pour les photos lues.
 
 ## Fichiers
 
 | Fichier | Rôle |
 | --- | --- |
-| `server/utils/studio-feed.mjs` | Textes, étapes, lecture, validation et repli |
+| `server/utils/studio-feed.mjs` | Textes, étapes, lecture, validation, repli et tirage |
 | `app/lib/macomisyon/studio/world.js` | Scène Three.js, rendue seulement quand elle change |
-| `app/lib/macomisyon/studio/model.js` | État des étapes et simulation locale |
+| `app/lib/macomisyon/studio/model.js` | État des étapes, simulation locale et réserve de photos |
 | `app/components/macomisyon/StudioHouse.vue` | Interface de l’intérieur |
 | `app/components/macomisyon/JournalStudio.vue` | Carnet sans carte, sans JavaScript |
 

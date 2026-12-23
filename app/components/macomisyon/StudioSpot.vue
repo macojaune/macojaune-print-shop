@@ -3,13 +3,12 @@ import GameIcon from './GameIcon.vue'
 
 defineProps({
   spot: { type: Object, required: true },
-  src: { type: String, required: true },
 })
 </script>
 
 <template>
   <figure class="studio-spot">
-    <img :src="src" :alt="'Photo prise à cet endroit : ' + spot.title" width="1080" height="720" loading="lazy" decoding="async">
+    <img :src="spot.photo" :alt="'Photo prise à cet endroit : ' + spot.title" width="1080" height="720" loading="lazy" decoding="async">
     <figcaption>
       <span>{{ spot.city }}</span>
       <span>Photo : <a v-if="spot.creditUrl" :href="spot.creditUrl" target="_blank" rel="noopener noreferrer">{{ spot.creditName }}<span class="depot-sr-only"> (nouvel onglet)</span></a><template v-else>{{ spot.creditName }}</template></span>

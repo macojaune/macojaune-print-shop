@@ -4,19 +4,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const stations = [
   { id: 'spots', x: -3.92, y: 2.78, z: -2.7, focus: [-3.92, 1.7, -2.6] },
-  { id: 'reviews', x: 3.4, y: 2.95, z: -1.35, focus: [3.3, 1.7, -1.4] },
-  { id: 'accounts', x: 3.85, y: 1.5, z: 1.15, focus: [3.6, .8, 1] },
-  { id: 'visits', x: -2.6, y: -.75, z: 5.6, focus: [-1.6, -.6, 5.5] },
+  { id: 'reviews', x: 3.4, y: 3.28, z: -1.35, focus: [3.3, 1.98, -1.4] },
+  { id: 'accounts', x: 4.12, y: 1.86, z: 1.42, focus: [3.55, 1.23, 1.7] },
+  { id: 'camera', x: -2.63, y: 2.76, z: 2.48 },
 ]
 const white = 0xfff1db, wood = 0xa9764f, teak = 0x784e3e
 const dark = 0x2c4247, coral = 0xc95b45, yellow = 0xf2bd4b, teal = 0x44877e
 const brown = 0x7b6353, bill = 0xe39a52
 
-// Paper backdrop. Photos are cropped to its 3:2 ratio.
-const paper = { width: 4.5, height: 3, x: 0, y: 1.72, z: -2.16 }
 const photoWidth = 1024, photoHeight = 683
-const print = { width: 1.5, height: 1.2 }
-const line = { left: -5.05, right: 5.05, y: 1.02, z: 3.72, slots: 6 }
+const print = { width: 1.57, height: 1.26 }
+const line = { left: -5.05, right: 5.05, y: .53, z: 3.62, slots: 6 }
 
 // The model never holds still. Each pose is one more ruined portrait.
 const poses = [
@@ -109,26 +107,15 @@ function furnish(scene, shared) {
   const b = createBuilder(shared)
   const batches = {}
 
-  // The sea is cut like a slice of cake, with the sand visible underneath.
-  b.box([12.6, .34, 11.4], [0, -2.05, .7], 0xd9bd8b)
-  b.box([12.6, .62, 11.4], [0, -1.57, .7], 0x3c9a9f)
-  b.box([12.6, .1, 11.4], [0, -1.21, .7], 0x5cbdb6)
-  for (const [x, z, w] of [[-4.6, 5.3, 1.5], [-1.4, 5.9, 2.1], [2.5, 5.1, 1.6], [4.9, 5.8, 1.1], [-5.7, 1.5, .7], [5.75, 2.7, .7], [5.7, -2.5, .8], [.6, 4.7, .9], [-3.1, 4.5, .8]]) {
-    b.box([w, .02, .07], [x, -1.15, z], 0xc4ebde)
-    b.box([w * .5, .02, .06], [x + w * .32, -1.15, z + .17], 0x9bdccf)
-  }
-  for (const x of [-4.8, -2.4, 0, 2.4, 4.8]) for (const z of [-2.5, .4, 3]) {
-    b.round([.24, 1.5, .24], [x, -.72, z], teak)
-    b.round([.42, .03, .42], [x, -1.15, z], 0xc4ebde)
-  }
-
-  // Deck boards run towards the sea.
+  // Cut through the timber floor, concrete slab and recessed foot.
+  b.box([10.32, .21, 6], [0, -1.085, .1], 0x856456)
+  b.box([10.62, .81, 6.24], [0, -.575, .1], 0xd7bfa2)
   b.box([10.7, .16, 6.3], [0, -.09, .1], 0x7c5641)
   for (let i = 0; i < 26; i++) {
     b.box([.385, .07, 6.36], [-5.15 + i * .412, .025, .1], [0xd5a878, 0xc9996b, 0xdcb287][(i * 7) % 3])
   }
 
-  // Back wall: plain boards on the left, open glazing onto the sea on the right.
+  // Back wall: plain boards on the left, garden window on the right.
   b.box([7.95, 3.3, .16], [-1.37, 1.7, -3], 0x93c2b6)
   for (let i = 0; i < 11; i++) b.box([7.95, .025, .04], [-1.37, .3 + i * .28, -2.9], 0x7dafa3)
   b.box([.14, 2.3, 2.2], [-5.28, 1.2, -1.95], 0x7fb0a4)
@@ -137,6 +124,10 @@ function furnish(scene, shared) {
   b.box([2.75, .3, .16], [3.97, 3.2, -3], 0x93c2b6)
   for (const x of [2.66, 3.97, 5.28]) b.box([.12, 2.4, .13], [x, 1.95, -2.98], white)
   b.box([2.7, .07, .1], [3.97, 1.95, -2.98], white)
+  b.ball([2.35, 1.6, 1.1], [3.8, .83, -3.49], 0x7ca66b)
+  for (const [x, angle, color] of [[3.1, .63, teal], [3.37, .1, 0x629556], [3.7, -.63, 0x92b85b], [4.52, .78, 0x467c53], [4.95, .25, 0x89b451]]) {
+    b.ball([.46, 1.65, .34], [x, 1.6, -3.35], color, [0, 0, angle])
+  }
   // A strip of corrugated roof keeps the front open.
   b.box([11.2, .14, 1.15], [0, 3.52, -2.78], coral, [-.2, 0, 0])
   for (let i = 0; i < 32; i++) b.box([.07, .05, 1.17], [-5.5 + i * .355, 3.61, -2.78], 0xdf7a60, [-.2, 0, 0])
@@ -149,16 +140,25 @@ function furnish(scene, shared) {
     for (const z of [-.3, .3]) b.rod([x, .5, -2.12], [x, .08, -2.12 + z], .05, dark)
   }
   b.round([.26, 5.2, .26], [0, 3.32, -2.15], white, [0, 0, Math.PI / 2])
-  b.box([4.62, 3.1, .03], [0, 1.68, -2.2], white)
-  for (let i = 0; i < 5; i++) {
-    const angle = (i + .5) * Math.PI / 10
-    b.box([4.5, .13, .025], [0, .5 - Math.sin(angle) * .42 + .02, -1.72 - Math.cos(angle) * .42], white, [-angle, 0, 0])
+  b.finish('room', scene)
+  // The paper glows a little: it stays white in its own shade and in evening light.
+  const sheet = 0xfafafa
+  b.box([4.5, 2.5, .025], [0, 2, -2.15], sheet)
+  for (let i = 0; i < 12; i++) {
+    const angle = (i + .5) * Math.PI / 24
+    b.box([4.5, .09, .025], [0, .75 - Math.sin(angle) * .64, -1.48 - Math.cos(angle) * .67], sheet, [-angle, 0, 0])
   }
-  b.box([4.5, .025, 1.5], [0, .085, -.98], white)
+  b.box([4.5, .025, 1.52], [0, .11, -.72], sheet)
+  const paper = b.finish('paper', scene)
+  paper.material = shared.clone()
+  paper.material.emissive.setHex(0xfffdf8)
+  paper.material.emissiveIntensity = .2
+  paper.castShadow = false
 
   // Apple box: the pelican's pedestal.
-  b.box([1.05, .34, .8], [0, .27, -.95], wood)
+  b.box([1.05, .32, .8], [0, .28, -.95], wood)
   b.box([.36, .1, .03], [0, .3, -.54], teak)
+  b.finish('pedestal', scene)
 
   // Wall of location ideas. The map of the islands is always there.
   b.box([2.2, 1.66, .08], [-3.92, 1.76, -2.86], teak)
@@ -169,9 +169,17 @@ function furnish(scene, shared) {
   b.ball([.13, .13, .03], [-3.66, 1.5, -2.76], 0x74a883)
   b.ball([.1, .1, .08], [-4.16, 1.92, -2.73], coral)
 
-  // Posts and string of the drying line, just past the edge of the deck.
+  batches.map = b.finish('map', scene, 'spots')
+  // Spare rolls in a low rack.
+  for (const [i, color] of [teal, white, coral].entries()) {
+    const x = -4.85 + .34 * i, h = 1.72 - .24 * i
+    b.round([.31, h, .31], [x, .06 + h / 2, -.56], color)
+    b.round([.16, .02, .16], [x, .06 + h, -.56], teak)
+  }
+  b.box([1.18, .52, .55], [-4.51, .32, -.56], wood)
+  // Brackets hold the prints clear of the front of the slab.
   for (const x of [line.left, line.right]) {
-    b.round([.13, 2.5, .13], [x, 0, line.z], teak)
+    b.round([.13, .86, .13], [x, .24, line.z], teak)
     b.box([.5, .08, .08], [x, line.y + .04, line.z], teak)
     b.rod([x, -.05, 3.2], [x, -.05, line.z], .1, teak)
   }
@@ -179,17 +187,17 @@ function furnish(scene, shared) {
   for (let i = 0; i < line.slots; i++) {
     for (const side of [-.5, .5]) b.box([.07, .2, .08], [slotX(i) + side, line.y + .01, line.z + .04], i % 2 ? yellow : coral)
   }
-  batches.shell = b.finish('shell', scene)
+  b.finish('shell', scene)
 
   // View camera, big enough to read as the thing to press.
-  const eye = [-2.05, 1.52, 1.15]
+  const eye = [-2.63, 1.34, 2.48]
   for (const [x, z] of [[-.62, .45], [.62, .5], [0, -.66]]) b.rod(eye, [eye[0] + x, .06, eye[2] + z], .1, wood)
   b.ball([.26, .2, .26], [eye[0], eye[1] + .02, eye[2]], dark)
-  b.finish('tripod', scene)
-  batches.tripod = scene.children.at(-1)
+  batches.tripod = b.finish('tripod', scene)
   const gear = new THREE.Group()
   gear.position.set(eye[0], eye[1] + .42, eye[2])
-  gear.rotation.y = Math.PI - .72
+  gear.scale.setScalar(1.24)
+  gear.rotation.y = Math.PI - .66
   scene.add(gear)
   b.box([1.02, .72, .5], [0, 0, 0], dark)
   b.box([1.05, .2, .52], [0, .3, 0], 0xb9c3bd)
@@ -197,7 +205,8 @@ function furnish(scene, shared) {
   b.round([.6, .42, .6], [0, -.05, .42], 0x1a292d, [Math.PI / 2, 0, 0])
   b.round([.64, .12, .64], [0, -.05, .6], yellow, [Math.PI / 2, 0, 0])
   b.ball([.46, .46, .12], [0, -.05, .64], 0x8fd0d4)
-  b.round([.2, .1, .2], [.34, .44, 0], coral)
+  b.round([.36, .07, .36], [.36, .43, 0], dark)
+  b.round([.3, .15, .3], [.36, .52, 0], 0xff3022)
   b.box([.78, .5, .02], [0, -.06, -.26], 0x9ed3cb)
   batches.camera = b.finish('camera', gear)
 
@@ -207,7 +216,7 @@ function furnish(scene, shared) {
   batches.stand = b.finish('stand', scene, 'reviews')
   function lamps(name, face, bulb) {
     const box = new THREE.Group()
-    box.position.set(3.4, 2.05, -1.35)
+    box.position.set(3.4, 2.38, -1.35)
     box.rotation.set(0, -.5, 0)
     scene.add(box)
     b.box([1.5, 1.2, .3], [0, 0, -.05], dark)
@@ -243,58 +252,47 @@ function furnish(scene, shared) {
   batches.wall = b.finish('wall', scene, 'spots')
 
   // The crew's chairs wait empty until enough people have joined.
-  function chair(x, z) {
+  function chair() {
     for (const side of [-1, 1]) {
-      b.rod([x + side * .3, .08, z - .22], [x + side * .3, .56, z + .24], .06, teak)
-      b.rod([x + side * .3, .08, z + .24], [x + side * .3, .56, z - .22], .06, teak)
-      b.rod([x + side * .3, .54, z - .24], [x + side * .3, 1.16, z - .3], .06, teak)
-      b.box([.07, .05, .58], [x + side * .33, .8, z], teak)
+      const x = side * .36
+      b.rod([x, .08, -.34], [x, .56, .26], .06, teak)
+      b.rod([x, .08, .26], [x, .56, -.34], .06, teak)
+      b.rod([x, .54, -.34], [x, 1.21, -.54], .06, teak)
+      b.box([.07, .05, .72], [x, .8, -.07], teak)
     }
-    b.box([.6, .05, .5], [x, .56, z], teal)
-    b.box([.62, .3, .05], [x, 1.02, z - .3], teal)
+    b.box([.74, .05, .62], [0, .56, -.04], teal)
+    b.box([.74, .29, .05], [0, 1.06, -.5], teal, [-.29, 0, 0])
   }
-  chair(3.05, .95)
-  chair(4.35, .8)
-  batches.chairs = b.finish('chairs', scene, 'accounts')
-  // Seated director with a cap, and a boom operator who takes the job seriously.
-  pelicanBody(b, [3.05, .52, .98])
-  pelicanHead(b, [3.05, 1.72, 1.2])
-  b.ball([.38, .2, .4], [3.05, 1.94, 1.2], coral)
-  b.box([.32, .04, .24], [3.05, 1.92, 1.42], coral)
-  pelicanBody(b, [4.35, .52, .83])
-  pelicanHead(b, [4.35, 1.72, 1.05])
-  b.round([.42, .06, .06], [4.35, 2.0, 1.05], dark, [0, 0, 0])
-  for (const side of [-1, 1]) b.round([.17, .1, .17], [4.35 + side * .19, 1.82, 1.02], yellow, [0, 0, Math.PI / 2])
-  b.rod([4.62, .9, 1.15], [1.7, 2.72, .3], .05, dark)
-  b.round([.24, .5, .24], [1.7, 2.6, .3], 0x6d7f7c)
-  // Clapperboard
-  b.box([.56, .36, .05], [2.62, 1.08, 1.42], 0x22312f, [0, .25, .12])
-  b.box([.56, .1, .06], [2.6, 1.32, 1.42], white, [0, .25, .3])
-  batches.crew = b.finish('crew', scene, 'accounts')
-
-  // Mooring buoy, then two dinghies of onlookers.
-  b.ball([.42, .42, .42], [-2.6, -1.08, 5.6], coral)
-  b.round([.43, .1, .43], [-2.6, -1.06, 5.6], white)
-  b.round([.07, .34, .07], [-2.6, -.78, 5.6], dark)
-  batches.buoy = b.finish('buoy', scene, 'visits')
-  function dinghy(x, z, color, passengers) {
-    b.box([1.9, .1, .74], [x, -1.08, z], 0x8a5d45)
-    for (const side of [-1, 1]) b.box([1.9, .34, .09], [x, -.92, z + side * .38], color)
-    b.box([.09, .34, .8], [x - .95, -.92, z], color)
-    for (const side of [-1, 1]) b.box([.62, .34, .09], [x + 1.18, -.92, z + side * .2], color, [0, side * .66, 0])
-    b.box([1.92, .05, .11], [x, -.74, z + .38], white)
-    b.box([1.92, .05, .11], [x, -.74, z - .38], white)
-    b.box([2.7, .02, .06], [x + .1, -1.14, z + .62], 0xe2fbf0)
-    for (const [i, dx] of passengers.entries()) {
-      b.ball([.42, .56, .44], [x + dx, -.66, z], i % 2 ? 0x8a7260 : brown)
-      b.round([.13, .34, .13], [x + dx, -.32, z - .04], white)
-      b.ball([.25, .24, .26], [x + dx, -.1, z - .06], white)
-      b.box([.08, .05, .36], [x + dx + .04, -.12, z - .32], bill, [-.2, -.2, 0])
+  batches.chairs = []
+  batches.crew = []
+  for (const [x, z, director] of [[2.85, 2.26, true], [4.46, 1.81, false]]) {
+    const seat = new THREE.Group()
+    seat.position.set(x, 0, z)
+    seat.rotation.y = Math.atan2(-x, -.95 - z)
+    scene.add(seat)
+    chair()
+    batches.chairs.push(b.finish('chair', seat, 'accounts'))
+    pelicanBody(b, [0, .52, .03])
+    pelicanHead(b, [0, 1.72, .25])
+    for (const side of [-1, 1]) b.ball([.16, .5, .68], [side * .29, 1, -.02], 0x654f42, [-.3, 0, 0])
+    if (director) {
+      b.ball([.4, .22, .42], [0, 1.95, .25], coral)
+      b.box([.34, .04, .27], [0, 1.92, .48], coral)
+      b.box([.62, .39, .06], [.38, 1.08, .53], dark, [0, -.6, 0])
+      b.box([.62, .1, .07], [.38, 1.34, .53], white, [0, -.6, .2])
+      for (const i of [-1, 0, 1]) b.box([.08, .11, .08], [.38 + .15 * i, 1.34 + .036 * i, .53 + .103 * i], dark, [0, -.6, -.25])
+    } else {
+      b.ball([.43, .12, .14], [0, 2, .26], dark)
+      for (const side of [-1, 1]) {
+        b.rod([side * .16, 2, .26], [side * .19, 1.82, .26], .06, dark)
+        b.round([.2, .1, .2], [side * .19, 1.82, .26], yellow, [0, 0, Math.PI / 2])
+      }
     }
+    batches.crew.push(b.finish('crew', seat, 'accounts'))
   }
-  dinghy(-3.3, 5.75, 0x2f7fa0, [-.45, .3])
-  dinghy(-.1, 5.35, yellow, [-.5, .1, .62])
-  batches.boats = b.finish('boats', scene, 'visits')
+  b.rod([4.6, .86, 2.16], [.84, 2.88, -.55], .055, dark)
+  b.round([.24, .5, .24], [.84, 2.69, -.55], 0x6d7f7c)
+  batches.crew.push(b.finish('boom', scene, 'accounts'))
 
   // The star. Head and wings move separately.
   const model = new THREE.Group()
@@ -325,17 +323,17 @@ function slotX(index) {
   return line.left + (line.right - line.left) * (index + .5) / line.slots
 }
 
-export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, onSelect, onPrint, onShoot, onAvailability }) {
+export function createStudioWorld(canvas, { reducedMotion, onMarkers, onSelect, onPrint, onShoot, onAvailability }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
-  // Shadows follow the poses, not every frame of a shot or a pan.
+  // Only geometry changes require a fresh shadow map.
   renderer.shadowMap.autoUpdate = false
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-8, 8, 6, -6, .1, 100)
-  const home = new THREE.Vector3(0, .5, .4)
+  const home = new THREE.Vector3(0, 1.36, .2)
   const offset = new THREE.Vector3(2.7, 12.4, 19)
   camera.position.copy(home).add(offset)
   const controls = new OrbitControls(camera, canvas)
@@ -361,71 +359,80 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
   scene.add(flash)
   const shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })
   const { batches, gear, model, head, wings, glow } = furnish(scene, shared)
-  const targets = [batches.stand, ...batches.lampsOff, ...batches.lampsOn, batches.wall, batches.chairs, batches.crew, batches.buoy, batches.boats]
+  const targets = [batches.stand, ...batches.lampsOff, ...batches.lampsOn, batches.map, batches.wall, ...batches.chairs, ...batches.crew]
 
-  // One texture per spot, shared by the backdrop and its print.
-  const blank = document.createElement('canvas')
-  blank.width = blank.height = 4
-  const ink = blank.getContext('2d')
-  if (ink) { ink.fillStyle = '#e4dcc4'; ink.fillRect(0, 0, 4, 4) }
-  const blankTexture = new THREE.CanvasTexture(blank)
-  blankTexture.colorSpace = THREE.SRGBColorSpace
-  const textures = photos.map(() => null)
-  const loading = new Set()
-  // Part of the light comes from the photo itself, so that evening tones keep its colours.
-  const paperMaterial = () => new THREE.MeshStandardMaterial({ map: blankTexture, emissiveMap: blankTexture, emissive: 0xffffff, emissiveIntensity: .38, roughness: 1 })
-  const backdropMaterial = paperMaterial()
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(paper.width, paper.height), backdropMaterial)
-  backdrop.position.set(paper.x, paper.y, paper.z)
-  backdrop.receiveShadow = true
-  scene.add(backdrop)
+  const textures = new Map()
+  let preloaded = null
   const frameGeometry = new THREE.BoxGeometry(print.width, print.height, .025)
   const photoGeometry = new THREE.PlaneGeometry(print.width - .12, (print.width - .12) / 1.5)
   const frameMaterial = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: .8 })
-  const prints = photos.slice(0, line.slots).map((_, index) => {
+  function makePrint(index) {
     const group = new THREE.Group()
     const frame = new THREE.Mesh(frameGeometry, frameMaterial)
-    const image = new THREE.Mesh(photoGeometry, paperMaterial())
+    const image = new THREE.Mesh(photoGeometry, new THREE.MeshBasicMaterial({ transparent: true }))
     frame.position.y = -print.height / 2
     image.position.set(0, -.06 - (print.width - .12) / 3, .02)
     frame.castShadow = true
     frame.userData.print = image.userData.print = index
     group.position.set(slotX(index), line.y, line.z)
+    group.rotation.x = -.42
     group.add(frame, image)
     group.visible = false
     scene.add(group)
-    return { group, image, frame }
-  })
+    return { group, image, frame, photo: null, develop: false, fade: null }
+  }
+  const prints = Array.from({ length: line.slots }, (_, index) => makePrint(index))
+  const outgoing = makePrint(0)
 
-  function load(index) {
-    if (index >= photos.length || textures[index] || loading.has(index)) return
-    loading.add(index)
+  function paint(item, texture) {
+    const material = item.image.material
+    if (!!material.map !== !!texture) material.needsUpdate = true
+    material.map = texture
+    item.fade = texture && item.develop && !reducedMotion() ? performance.now() : null
+    material.opacity = item.fade === null ? 1 : 0
+    material.color.setHex(texture ? 0xffffff : 0xe4dcc4)
+  }
+  function release(entry) {
+    entry.image.onload = entry.image.onerror = null
+    entry.texture?.dispose()
+  }
+  function prune() {
+    for (const [url, entry] of textures) {
+      if (url === preloaded || url === outgoing.photo || prints.some(item => item.photo === url)) continue
+      release(entry)
+      textures.delete(url)
+    }
+  }
+  function load(url) {
+    if (!url || textures.has(url)) return
     const image = new Image()
+    const entry = { image, texture: null }
+    textures.set(url, entry)
     image.decoding = 'async'
     image.onload = () => {
-      loading.delete(index)
-      if (disposed) return
+      if (disposed || textures.get(url) !== entry) return
       const surface = document.createElement('canvas')
       surface.width = photoWidth; surface.height = photoHeight
       const scale = Math.max(photoWidth / image.naturalWidth, photoHeight / image.naturalHeight)
       const w = image.naturalWidth * scale, h = image.naturalHeight * scale
-      // Tall photos keep their upper half: horizons and faces rarely sit at the bottom.
       surface.getContext('2d')?.drawImage(image, (photoWidth - w) / 2, (photoHeight - h) * .45, w, h)
       const texture = new THREE.CanvasTexture(surface)
       texture.colorSpace = THREE.SRGBColorSpace
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-      textures[index] = texture
-      showPhotos()
+      entry.texture = texture
+      for (const item of prints) if (item.photo === url) paint(item, texture)
+      invalidate()
     }
-    // A missing photo leaves plain paper. Its name and link remain available.
-    image.onerror = () => { loading.delete(index) }
-    image.src = photos[index]
+    image.onerror = () => { if (textures.get(url) === entry) textures.delete(url) }
+    image.src = url
   }
-  function showPhotos() {
-    const paint = (material, index) => { material.map = material.emissiveMap = textures[index] || blankTexture }
-    paint(backdropMaterial, current)
-    prints.forEach(({ image }, index) => paint(image.material, index))
-    invalidate()
+  function hang(item, url, motion) {
+    item.photo = url
+    item.group.visible = !!url
+    const texture = textures.get(url)?.texture
+    item.develop = motion && !texture
+    paint(item, texture || null)
+    load(url)
   }
 
   const pick = new THREE.Raycaster()
@@ -434,7 +441,9 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
   let contact = null, selected = null, lastLabels = '', previousView = null
   let current = 0, pose = 0, complete = new Set(), dropping = null
   let shot = null
-  const hung = new Set()
+  function animating() {
+    return shot !== null || prints.some(item => item.fade !== null)
+  }
 
   function strike({ x, body, head: [tilt, turn], wings: spread }) {
     model.position.x = x
@@ -446,8 +455,24 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
 
   // Lights, drop and sway of one shot. Nothing keeps running afterwards.
   function animate(now) {
-    if (!shot) return
-    const elapsed = (now - shot) / 1000
+    for (const item of prints) {
+      if (item.fade === null) continue
+      const progress = Math.min(1, Math.max(0, now - item.fade) / 360)
+      item.image.material.opacity = progress
+      if (progress === 1) item.fade = null
+    }
+    if (shot === null) return
+    renderer.shadowMap.needsUpdate = true
+    const elapsed = Math.max(0, now - shot) / 1000
+    if (outgoing.photo) {
+      const slide = Math.min(1, elapsed / .3)
+      outgoing.group.position.y = line.y - slide ** 2 * 1.65
+      outgoing.group.rotation.z = .16 * slide
+      if (slide === 1) {
+        hang(outgoing, null, false)
+        prune()
+      }
+    }
     flash.intensity = elapsed < .5 ? 46 * Math.max(0, 1 - elapsed / .5) ** 2 : 0
     gear.rotation.x = elapsed < .3 ? -.12 * Math.sin(elapsed / .3 * Math.PI) : 0
     const hop = Math.max(0, Math.sin(Math.min(1, elapsed / .32) * Math.PI)) * .22
@@ -455,7 +480,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
     model.position.y += hop
     const decay = Math.exp(-elapsed * 2.4)
     prints.forEach(({ group }, index) => {
-      group.rotation.x = decay * .3 * Math.sin(elapsed * 9 + index)
+      group.rotation.x = -.42 + decay * .3 * Math.sin(elapsed * 9 + index)
       const drop = index === dropping ? Math.max(0, 1 - elapsed / .35) : 0
       group.position.y = line.y + drop * drop * 1.6
     })
@@ -463,7 +488,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       renderer.shadowMap.needsUpdate = true
       shot = null
       dropping = null
-      for (const { group } of prints) { group.rotation.x = 0; group.position.y = line.y }
+      for (const { group } of prints) { group.rotation.x = -.42; group.position.y = line.y }
     }
   }
 
@@ -481,12 +506,18 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       const point = project(x, y, z)
       const shown = point.x > 0 && point.x < width && point.y > 0 && point.y < height
       // Keep the tag inside the screen and leave its arrow on the object.
-      const centre = THREE.MathUtils.clamp(point.x, 62, width - 62)
+      const inset = id === 'camera' ? 74 : 62
+      const shift = id === 'camera' && width < 700 ? -24 : 0
+      const centre = THREE.MathUtils.clamp(point.x + shift, inset, width - inset)
       return { id, x: centre, y: Math.max(48, point.y), arrow: THREE.MathUtils.clamp(point.x - centre, -36, 36), visible: shown }
     })
+    const [spots, reviews, accounts, shutter] = labels
+    for (const [upper, lower] of [[spots, shutter], [reviews, accounts]]) {
+      if (upper.visible && lower.visible) upper.y = Math.max(46, Math.min(upper.y, lower.y - 49))
+    }
     const signature = JSON.stringify(labels)
     if (signature !== lastLabels) { lastLabels = signature; onMarkers(labels) }
-    if (shot) invalidate()
+    if (animating()) invalidate()
   }
   function invalidate() {
     if (!frame && !lost && !disposed && visible && !document.hidden) frame = requestAnimationFrame(render)
@@ -495,7 +526,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
     width = Math.max(1, canvas.clientWidth)
     height = Math.max(1, canvas.clientHeight)
     const aspect = width / height
-    const span = width < 700 ? Math.max(12, aspect * 9.4) : Math.max(14.4, aspect * 10.6)
+    const span = width < 700 ? Math.max(12.45, aspect * 10) : Math.max(13, aspect * 9.35)
     Object.assign(camera, { left: -span / 2, right: span / 2, top: span / (2 * aspect), bottom: -span / (2 * aspect) })
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
@@ -516,22 +547,42 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
   function moved(event) {
     return !contact || Math.hypot(event.clientX - contact[0], event.clientY - contact[1]) > 7
   }
-  function move(event) { if (moved(event)) cancel() }
-  function up(event) {
-    if (paused || !event.isPrimary || moved(event)) { cancel(); return }
-    cancel()
+  let hover = null, hoverFrame = 0
+  function leave() {
+    hover = null
+    cancelAnimationFrame(hoverFrame)
+    hoverFrame = 0
+    canvas.style.cursor = ''
+  }
+  function move(event) {
+    if (moved(event)) cancel()
+    if (event.pointerType !== 'mouse' || paused) return
+    hover = event
+    if (!hoverFrame) hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0
+      canvas.style.cursor = target(hover) !== undefined ? 'pointer' : ''
+    })
+  }
+  function target(event) {
     const rect = canvas.getBoundingClientRect()
     const x = event.clientX - rect.left, y = event.clientY - rect.top
     pick.setFromCamera(new THREE.Vector2(x / rect.width * 2 - 1, 1 - y / rect.height * 2), camera)
     const hangers = prints.filter(item => item.group.visible).flatMap(item => [item.frame, item.image])
-    const solid = [batches.camera, batches.tripod, backdrop, ...hangers, ...targets.filter(mesh => mesh.visible)]
+    const solid = [batches.camera, batches.tripod, ...hangers, ...targets.filter(mesh => mesh.visible)]
     const hit = pick.intersectObjects(solid, false)[0]?.object
-    if (hit?.userData.print !== undefined) return onPrint(hit.userData.print)
+    if (hit?.userData.print !== undefined) return hit.userData.print
     // The camera gets a finger-size target, also when the tripod is missed.
     const eye = project(gear.position.x, gear.position.y, gear.position.z)
-    if (hit === batches.camera || hit === batches.tripod || Math.hypot(x - eye.x, y - eye.y) < 32) return onShoot()
-    if (hit?.userData.station) return onSelect(hit.userData.station)
-    if (hit === backdrop) onPrint(current)
+    if (hit === batches.camera || hit === batches.tripod || Math.hypot(x - eye.x, y - eye.y) < 32) return 'camera'
+    return hit?.userData.station
+  }
+  function up(event) {
+    if (paused || !event.isPrimary || moved(event)) { cancel(); return }
+    cancel()
+    const hit = target(event)
+    if (hit === 'camera') onShoot()
+    else if (typeof hit === 'number') onPrint(hit)
+    else if (hit) onSelect(hit)
   }
   function contextLost(event) {
     event.preventDefault()
@@ -548,6 +599,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
   controls.addEventListener('change', changed)
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointermove', move)
+  canvas.addEventListener('pointerleave', leave)
   canvas.addEventListener('pointercancel', cancel)
   canvas.addEventListener('pointerup', up)
   canvas.addEventListener('webglcontextlost', contextLost)
@@ -564,9 +616,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       const lit = complete.has('reviews')
       for (const mesh of batches.lampsOn) mesh.visible = lit
       for (const mesh of batches.lampsOff) mesh.visible = !lit
-      batches.crew.visible = complete.has('accounts')
-      batches.boats.visible = complete.has('visits')
-      batches.buoy.visible = !batches.boats.visible
+      for (const mesh of batches.crew) mesh.visible = complete.has('accounts')
       // Late golden light once the lamps are on.
       sky.color.setHex(lit ? 0xfff2dd : 0xf1fbff)
       sky.intensity = lit ? 1.95 : 2
@@ -576,33 +626,35 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       sun.position.set(...(lit ? [-10, 9, 8] : [-6, 15, 9]))
       invalidate()
     },
-    /** Shows `next` behind the model and hangs the print of `taken`. */
-    shoot(taken, next, motion = !reducedMotion()) {
-      const drop = prints[taken] && !hung.has(taken)
-      if (drop) { hung.add(taken); prints[taken].group.visible = true }
-      current = next
+    preload(photo) {
+      preloaded = photo
+      prune()
+      load(photo)
+    },
+    shoot({ slot, photo }, motion = !reducedMotion()) {
+      if (photo === preloaded) preloaded = null
+      const previous = prints[slot].photo
+      hang(outgoing, motion ? previous : null, false)
+      outgoing.group.position.set(slotX(slot), line.y, line.z)
+      hang(prints[slot], photo, motion)
+      prune()
+      current = dropping = slot
       pose = (pose + 1) % poses.length
-      strike(poses[pose])
-      renderer.shadowMap.needsUpdate = true
-      load(taken); load(next); load((next + 1) % photos.length)
-      showPhotos()
-      if (motion) {
-        dropping = drop ? taken : null
-        shot = performance.now()
-      }
+      shot = performance.now()
+      animate(shot + (motion ? 0 : 2000))
       invalidate()
     },
-    /** Restores the scene of the current visit without any effect. */
-    show(index, taken) {
-      current = index
-      for (const id of taken) { hung.add(id); load(id); if (prints[id]) prints[id].group.visible = true }
+    show(photos) {
+      hang(outgoing, null, false)
+      prints.forEach((item, index) => hang(item, photos[index] || null, false))
+      prune()
+      if (shot !== null) animate(shot + 2000)
       renderer.shadowMap.needsUpdate = true
-      load(index); load((index + 1) % photos.length)
-      showPhotos()
+      invalidate()
     },
     focusStation(id, panel) {
       const station = stations.find(item => item.id === id)
-      if (station && panel) {
+      if (station?.focus && panel) {
         if (!previousView) previousView = { zoom: camera.zoom, target: controls.target.clone() }
         // Frame the object in the part of the scene that the panel leaves free.
         const bounds = canvas.getBoundingClientRect()
@@ -627,7 +679,7 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       controls.update()
       invalidate()
     },
-    setPaused(value) { paused = value },
+    setPaused(value) { paused = value; if (paused) leave() },
     zoomBy(factor) {
       if (!Number.isFinite(factor) || factor <= 0) return
       camera.zoom = THREE.MathUtils.clamp(camera.zoom * factor, controls.minZoom, controls.maxZoom)
@@ -644,8 +696,9 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
     },
     getDebug() {
       return {
-        completed: [...complete], selected, paused, current, pose, animating: !!shot, zoom: camera.zoom,
-        prints: prints.filter(item => item.group.visible).length, loaded: textures.filter(Boolean).length,
+        completed: [...complete], selected, paused, current, pose, animating: animating(), zoom: camera.zoom,
+        prints: prints.filter(item => item.group.visible).length, loaded: [...textures.values()].filter(entry => entry.texture).length,
+        textures: renderer.info.memory.textures,
         drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         camera: project(gear.position.x, gear.position.y, gear.position.z), frameScheduled: !!frame,
       }
@@ -658,6 +711,8 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
       document.removeEventListener('visibilitychange', invalidate)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointermove', move)
+      canvas.removeEventListener('pointerleave', leave)
+      leave()
       canvas.removeEventListener('pointercancel', cancel)
       canvas.removeEventListener('pointerup', up)
       canvas.removeEventListener('webglcontextlost', contextLost)
@@ -670,7 +725,9 @@ export function createStudioWorld(canvas, { photos, reducedMotion, onMarkers, on
         geometries.add(object.geometry)
         materials.add(object.material)
       })
-      for (const resource of [...geometries, ...materials, ...textures.filter(Boolean), blankTexture]) resource.dispose()
+      for (const entry of textures.values()) release(entry)
+      textures.clear()
+      for (const resource of [...geometries, ...materials]) resource.dispose()
       sun.shadow.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
