@@ -1,6 +1,8 @@
 link:
   - text: Scolo · BÈT a milpat
     url: 'https://scolo.marvinl.com'
+    image: /link-preview/scolo.png
+    action: Jouer à Scolo
     description: Choisis la date du prochain scolopendre et joue avec des Zikak fictifs.
   - text: Du nouveau sur mon site
     url: 'https://marvinl.com'
