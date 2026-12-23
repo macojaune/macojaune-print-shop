@@ -27,7 +27,9 @@ const sharedLinks = computed(() => props.links.map(entry => {
     <main class="bio-page">
       <div class="bio-column">
         <header class="bio-profile">
-          <h1>Macojaune</h1>
+          <h1>
+            <NuxtLink to="/" aria-label="Macojaune – Accueil">Macojaune</NuxtLink>
+          </h1>
           <p class="bio-handle">@macojaune</p>
         </header>
 
@@ -65,6 +67,8 @@ const sharedLinks = computed(() => props.links.map(entry => {
 .bio-page :is(a,button):focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .bio-profile { text-align: center; padding: 0 0 28px; }
 .bio-profile h1 { font-family: 'Tanker',sans-serif; font-size: 42px; line-height: 1; text-transform: uppercase; }
+.bio-profile h1 a { display: inline-block; padding: 4px 8px; margin: -4px -8px; }
+.bio-profile h1 a:hover { color: #fde68a; }
 .bio-handle { font-size: 12px; margin-top: 8px !important; color: var(--muted-ink) !important; }
 .shared-links { display: flex; flex-direction: column; gap: 16px; }
 .bio-socials { display: flex; justify-content: center; gap: 10px; padding: 20px 0 32px; }
