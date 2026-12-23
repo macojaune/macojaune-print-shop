@@ -8,6 +8,7 @@ import * as placesModule from './places.js'
 import * as depotModule from './depot/model.js'
 import * as bankModule from './bank/model.js'
 import * as scoloModule from './scolo/model.js'
+import * as studioModule from './studio/model.js'
 import * as devToolsModule from './dev-tools.js'
 
 const icon = { props: ['name'], setup: props => () => Vue.h('svg', { 'data-icon': props.name }) }
@@ -135,10 +136,10 @@ function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
 }
 
 async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => ({ active: false }), {
-  readBank = () => ({ active: false, status: 'disabled', curiosity: null }), devTools = true,
+  readBank = () => ({ active: false, status: 'disabled', curiosity: null }), readStudio = () => ({ open: false }), devTools = true, query = {},
 } = {}) {
   const h = harness(savedStorage)
-  const route = Vue.reactive({ query: {} })
+  const route = Vue.reactive({ query })
   const navigations = []
   const cameraCalls = []
   let view = { target: [124, 0, 81], zoom: 1.7 }
@@ -169,12 +170,14 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     '../../lib/macomisyon/depot/model.js': depotModule,
     '../../lib/macomisyon/bank/model.js': bankModule,
     '../../lib/macomisyon/scolo/model.js': scoloModule,
+    '../../lib/macomisyon/studio/model.js': studioModule,
     '../../lib/macomisyon/dev-tools.js': devToolsModule,
   }, {
     useRoute: () => route,
     useRuntimeConfig: () => ({ public: { macomisyonDevTools: devTools } }),
     $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot()
-      : path === '/api/macomisyon/bank' ? readBank() : { games: [] },
+      : path === '/api/macomisyon/bank' ? readBank()
+      : path === '/api/macomisyon/studio' ? readStudio() : { games: [] },
     useRouter: () => ({ push: navigate, replace: navigate }),
   })
   const app = h.renderer.createApp(page)
@@ -188,6 +191,10 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     emits: ['contribute'],
     render() { return Vue.h('section', { 'data-interior': 'scolo' }) },
   })
+  app.component('LazyMacomisyonStudioHouse', {
+    props: ['project', 'stages', 'spots', 'simulated'],
+    render() { return Vue.h('section', { 'data-interior': 'studio', 'data-done': this.stages.filter(stage => stage.completed).length, 'data-simulated': this.simulated }, this.project.title) },
+  })
   app.component('LazyMacomisyonMemeBank', { render: () => Vue.h('section', { 'data-interior': 'bank' }) })
   app.component('LazyMacomisyonDepotQ', { render: () => Vue.h('section', { 'data-interior': 'depot-q' }) })
   app.mount(h.root)
@@ -195,6 +202,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
   beforeWorldStarts?.(h)
   await new Promise(resolve => setImmediate(resolve))
   await Vue.nextTick()
+  if (query.lieu) return { ...h, route, navigations }
   assert.ok(callbacks, 'The real map component started its stubbed 3D world')
   const labels = placesModule.places.map((place, index) => ({ id: place.id, x: 80 * index, y: 80, visible: true }))
   callbacks.onLabels(labels)
@@ -696,6 +704,60 @@ test('Scolo opens without WebGL and returns to the selected house without advanc
   assert.equal(h.selected(), 'scolo')
   assert.equal(h.focused(), button('Entrer dans la maison'))
   assert.deepEqual(h.storageWrites, writes)
+})
+
+const openStudio = {
+  open: true, project: { title: 'Projet secret', description: '', action: '', url: 'https://example.test' }, spots: [], counts: null,
+  stages: [{ id: 'visits', label: 'Curieux', title: 'Les curieux', goal: 2 }, { id: 'spots', label: 'Repérages', title: 'Le mur', goal: 5 }],
+}
+
+test('the closed studio keeps its padlock, offers no simulation and ignores a direct link', async t => {
+  const h = await mountPage(t)
+  const place = placesModule.places.find(item => item.id === 'shootareas')
+  await h.select(place.name)
+  h.assertDetail('shootareas')
+  assert.match(h.text(h.dock()), /La porte est encore fermée/)
+  assert.equal(h.byClass('enter-depot').length, 0)
+  assert.equal(h.byClass('closed-place').length, 1)
+  assert.ok(!devToolsModule.devSections().some(section => section.id === 'studio'))
+})
+
+test('a direct link to the studio waits for the door, then enters or lands on its place', async t => {
+  await t.test('open', async t => {
+    const h = await mountPage(t, undefined, undefined, undefined, { query: { lieu: 'studio' }, readStudio: () => openStudio })
+    assert.equal(h.all(node => node.props['data-interior'] === 'studio').length, 1)
+    assert.equal(h.byClass('jarry-map').length, 0, 'The map does not load behind the studio')
+    assert.deepEqual(h.navigations, [])
+  })
+  for (const [name, readStudio] of [['closed', () => ({ open: false })], ['unreachable', () => { throw new Error('offline') }]]) {
+    await t.test(name, async t => {
+      const h = await mountPage(t, undefined, undefined, undefined, { query: { lieu: 'studio' }, readStudio })
+      assert.equal(h.all(node => node.props['data-interior']).length, 0)
+      assert.deepEqual(h.navigations, [{ path: '/macomisyon', query: {} }])
+      assert.match(h.text(h.byClass('project-dock')[0]), /La porte est encore fermée/)
+    })
+  }
+})
+
+test('the open studio names its project inside only, and simulates its stages from the Dev panel', async t => {
+  const h = await mountPage(t, undefined, undefined, undefined, { readStudio: () => openStudio })
+  await h.select('La maison sur l’eau')
+  assert.doesNotMatch(h.text(h.root), /Projet secret/)
+  await h.devAction('studio', 'visits-add')
+  await h.click(h.byClass('enter-depot')[0])
+  assert.equal(h.route.query.lieu, 'studio')
+  const inside = () => h.all(node => node.props['data-interior'] === 'studio')[0]
+  assert.match(h.text(inside()), /Projet secret/)
+  assert.deepEqual([inside().props['data-done'], inside().props['data-simulated']], [0, true])
+  await h.devAction('studio', 'visits-add')
+  assert.equal(inside().props['data-done'], 1)
+  await h.devAction('studio', 'ready')
+  assert.equal(inside().props['data-done'], 2)
+  await h.devAction('studio', 'live')
+  assert.deepEqual([inside().props['data-done'], inside().props['data-simulated']], [0, false])
+  await h.click(h.byClass('world-back')[0])
+  assert.equal(h.selected(), 'shootareas')
+  assert.equal(h.focused(), h.byClass('enter-depot')[0])
 })
 
 test('the journal only accepts known interiors and names the two external projects directly', () => {

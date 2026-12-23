@@ -4,24 +4,28 @@ import { describePlaces, journalPath, journalPlace, journalUrl, places, placeSta
 import { bankProgress, createBankStore, isBankDemo } from '../../lib/macomisyon/bank/model.js'
 import { devToolsFlag } from '../../lib/macomisyon/dev-tools.js'
 import { createStore, initialState } from '../../lib/macomisyon/depot/model.js'
+import { studioStages } from '../../lib/macomisyon/studio/model.js'
 import { scoloState, daysWithoutScolo } from '../../lib/macomisyon/scolo/model.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
 const route = useRoute()
 const lieu = computed(() => route.query.lieu)
 const devTools = import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)
-// Each source can fail independently. Only the index needs all three.
-const interior = journalPlace(places, lieu.value)?.interior
+// Each source can fail independently. Only the index needs them all.
+const interior = lieu.value === 'studio' ? 'studio' : journalPlace(places, lieu.value)?.interior
 const { data } = await useAsyncData('journal-' + (interior || 'lieux'), async () => {
   const options = { timeout: 8000, retry: 0 }
-  const [depot, house, bank] = await Promise.all([
+  const [depot, house, bank, studio] = await Promise.all([
     interior && interior !== 'depot-q' ? null : $fetch('/api/macomisyon/depot-q', options).catch(() => null),
     interior && interior !== 'scolo' ? null : $fetch('/api/macomisyon/house', options)
       .then(feed => ({ feed, days: daysWithoutScolo(feed.lastEncounterAt) }))
       .catch(() => null),
     interior && interior !== 'bank' ? null : $fetch('/api/macomisyon/bank', options).catch(() => null),
+    // The index only learns whether the door is open. The project stays inside.
+    interior && interior !== 'studio' ? null : $fetch('/api/macomisyon/studio', options)
+      .then(feed => interior || !feed.open ? feed : { open: true }).catch(() => null),
   ])
-  return { depot, house, bank }
+  return { depot, house, bank, studio }
 })
 const demoDepot = ref(initialState())
 const depot = computed(() => data.value.depot?.active === false ? demoDepot.value
@@ -32,6 +36,7 @@ const world = computed(() => describePlaces({
   bankUnlocked: bank.value.state.completed.includes('curiosity'),
   depotRepaired: depot.value?.repaired,
   houseReady: scoloState(data.value.house?.feed).ready,
+  studioOpen: data.value.studio?.open === true,
 }))
 const door = computed(() => journalPlace(world.value, lieu.value))
 useSeoMeta({
@@ -70,6 +75,7 @@ onMounted(() => {
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
         <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :feed="data.house?.feed" :days="data.house?.days" />
+        <MacomisyonJournalStudio v-else-if="door.interior === 'studio' && data.studio.project" :project="data.studio.project" :stages="studioStages(data.studio.stages, data.studio.counts)" :spots="data.studio.spots" />
         <template v-else-if="door.interior === 'bank'">
           <div class="curiosity">
             <h2 v-if="!door.available">Lever le rideau</h2>
@@ -96,7 +102,7 @@ onMounted(() => {
                 <h3>{{ place.name }}</h3>
                 <p>{{ place.description }}</p>
                 <p v-if="place.interior === 'bank'">{{ bank.label }}</p>
-                <a v-if="place.interior && place.available" :href="journalUrl(place.interior)" class="depot-action">
+                <a v-if="place.interior && place.available" :href="journalUrl(place.interior, world)" class="depot-action">
                   {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
                 <a v-else-if="place.externalUrl" class="external-link" :href="place.externalUrl" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
