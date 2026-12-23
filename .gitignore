@@ -108,3 +108,6 @@ node_modules
 assets/photo-originals
 assets/project-originals
 public/derived
+
+# Generated photo list, now stored on R2
+generated/run-image-manifest.ts

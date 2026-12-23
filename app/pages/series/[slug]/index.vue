@@ -402,7 +402,8 @@ const getTextLayoutClass = (document: MarkdownDocument, blockIndex: number) => {
 }
 
 const getPhotoLayoutClass = (tile: GalleryTile, index: number) => {
-    const signature = hashString(`${tile.src}:${tile.orientation || "unknown"}:${index}`)
+    // The size suffix is left out so that it does not influence the layout.
+    const signature = hashString(`${tile.src.split("#")[0]}:${tile.orientation || "unknown"}:${index}`)
 
     if (tile.orientation === "landscape") {
         return signature % 5 === 0 ? "md:col-span-2 xl:col-span-8" : "md:col-span-1 xl:col-span-4"
