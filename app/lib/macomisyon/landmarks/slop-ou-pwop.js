@@ -145,5 +145,5 @@ export function createSlopLandmark() {
   const artwork = new THREE.Mesh(mergeGeometries(prints), new THREE.MeshBasicMaterial({ map: printSheet(), toneMapped: false }))
   group.add(structure, artwork)
   for (const part of [...frame, ...prints]) part.dispose()
-  return { group, occluder: structure, footprint: { width: 1.5, depth: .3 }, markerHeight: 1.6, labelOffset: 32, focusWidth: 17, focusHeight: .75 }
+  return { group, occluder: structure, footprint: { width: 1.5, depth: .3 }, markerHeight: 1.6, labelOffset: 32, focusWidth: 21, focusHeight: .9 }
 }
