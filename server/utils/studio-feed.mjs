@@ -29,7 +29,7 @@ const stages = [
     action: 'Choisir un lieu à raconter', path: '/spots',
   },
   {
-    id: 'spots', label: 'Repérages', title: 'Le mur de repérages', goal: 5, unit: 'lieux ajoutés par des visiteurs',
+    id: 'spots', label: 'Repérages', title: 'Le mur de repérages', goal: 5, unit: 'lieux ajoutés par des éclaireurs',
     todo: 'Le mur est presque vide. Chaque lieu ajouté sur ShootAreas y gagne sa punaise.',
     done: 'Le mur est couvert de lieux à essayer.',
     action: 'Ajouter un lieu', path: '/nouveau-lieu',

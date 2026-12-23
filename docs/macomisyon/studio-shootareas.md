@@ -21,7 +21,7 @@ Marvin a validé ces étapes et ces seuils le 22 décembre 2026. Ils se changent
 | --- | --- | --- | --- |
 | L’équipe au complet | comptes créés | 10 | les chaises vides trouvent leur équipe |
 | La bonne lumière | avis publiés | 5 | projecteur, guirlande et lumière du soir |
-| Le mur de repérages | lieux ajoutés par des visiteurs | 5 | cartes, punaises et fil rouge |
+| Le mur de repérages | lieux ajoutés par des éclaireurs | 5 | cartes, punaises et fil rouge |
 
 Un compteur absent reste inconnu. L’étape affiche « À faire » et « Le compteur n’est pas encore branché », jamais un faux zéro. Le panneau Dev peut simuler chaque étape dans le navigateur. L’interface indique alors qu’il s’agit d’une simulation.
 
