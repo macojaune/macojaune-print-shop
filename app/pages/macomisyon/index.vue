@@ -181,7 +181,11 @@ const journal = computed(() => journalUrl(route.query.lieu))
 // journalUrl only returns fixed local paths and never echoes the query.
 const noScriptLink = computed(() => `<a class="journal-access" href="${journal.value}">Découvrir les lieux et leurs Komisyon sans carte</a>`)
 const interiorError = ref(false)
+const interiorReady = ref(false)
+const loadingInterior = computed(() => inInterior.value && !interiorReady.value && !interiorError.value
+  && !(inDepot.value && depotError.value && !depotFeed.value))
 watch(interior, () => {
+  interiorReady.value = false
   interiorError.value = false
   if (inScolo.value) void refreshHouse()
 })
@@ -207,7 +211,9 @@ onMounted(() => {
   unregisterDev = registerDevSections('world', devWorldSections)
   if (!route.query.lieu) {
     try { if (localStorage.getItem(guideKey) === 'seen') return } catch { /* Storage may be disabled. */ }
-    void showGuide()
+    watch(loaded, () => {
+      if (!inInterior.value && !panel.value && !selected.value) void showGuide()
+    }, { once: true })
   }
 })
 onBeforeUnmount(() => {
@@ -460,7 +466,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
           <ClientOnly>
             <MacomisyonJarryMap v-if="!inScolo || loaded" ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
-          <div v-if="!loaded && !mapError" class="world-loading" aria-live="polite"><strong>On ouvre la carte.</strong><span>Les lumières s’allument.</span></div>
+          <MacomisyonWorldLoading v-if="!inInterior && !loaded && !mapError" class="map-loading" status="Chargement de la carte…" />
           <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal">Voir les lieux</a></div>
 
           <div class="map-title"><h2>Découvre<br> mes projets</h2><p>Choisis un lieu sur la carte.</p></div>
@@ -530,19 +536,21 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
           </section>
         </div>
 
-        <LazyMacomisyonScoloHouse v-if="inScolo" :state="scoloState" :feed="houseFeed" :simulated="!!simulatedHouse" :feed-status="simulatedHouse ? 'ready' : feedStatus" @unavailable="interiorError = $event" />
+        <LazyMacomisyonScoloHouse v-if="inScolo" :inert="loadingInterior" :state="scoloState" :feed="houseFeed" :simulated="!!simulatedHouse" :feed-status="simulatedHouse ? 'ready' : feedStatus" @ready="interiorReady = true" @unavailable="interiorError = $event" />
         <ClientOnly v-if="inBank">
-          <LazyMacomisyonMemeBank :state="bankState" @unavailable="interiorError = $event" @action="bankAction" />
-          <template #fallback><div class="world-loading"><strong>On pousse la porte.</strong><span>Le sérieux est sous surveillance.</span></div></template>
+          <LazyMacomisyonMemeBank :inert="loadingInterior" :state="bankState" @ready="interiorReady = true" @unavailable="interiorError = $event" @action="bankAction" />
         </ClientOnly>
         <ClientOnly v-if="inDepot">
-          <LazyMacomisyonDepotQ v-if="depotFeed" :key="depotFeed.active ? 'live' : 'demo'" :stale="depotError" :shared-state="depotFeed.active ? depotFeed : null" @unavailable="interiorError = $event" @state-change="demoRepaired = $event.repaired" />
-          <div v-else class="world-loading" role="status">
-            <strong>{{ depotError ? 'La progression du dépôt est indisponible.' : 'Ouverture du dépôt…' }}</strong>
-            <button v-if="depotError" type="button" class="game-button" @click="refreshDepot">Réessayer</button>
+          <LazyMacomisyonDepotQ v-if="depotFeed" :key="depotFeed.active ? 'live' : 'demo'" :inert="loadingInterior" :stale="depotError" :shared-state="depotFeed.active ? depotFeed : null" @ready="interiorReady = true" @unavailable="interiorError = $event" @state-change="demoRepaired = $event.repaired" />
+          <div v-else-if="depotError" class="world-loading" role="status">
+            <strong>La progression du dépôt est indisponible.</strong>
+            <button type="button" class="game-button" @click="refreshDepot">Réessayer</button>
           </div>
-          <template #fallback><div class="world-loading"><strong>La porte s’ouvre.</strong><span>La cargaison arrive.</span></div></template>
         </ClientOnly>
+        <MacomisyonWorldLoading
+          v-if="loadingInterior"
+          :status="inDepot ? 'Ouverture du dépôt…' : inBank ? 'Ouverture de la banque…' : 'Ouverture de la maison…'"
+        />
       </div>
     </section>
 
@@ -705,6 +713,9 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
   .maco-game { min-height: 450px; }
   .game-header { height: 56px; }
   .game-footer { min-height: 25px; }
+}
+@media (orientation: landscape) and (max-width: 700px) and (max-height: 500px) {
+  .map-loading { padding-bottom: 56px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .maco-game { min-height: 100svh; padding: 0; }
