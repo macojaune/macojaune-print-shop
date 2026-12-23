@@ -28,11 +28,11 @@ Each run should contain:
 
 Use this folder strategy for all new series work:
 
-- Original masters outside the public tree in `assets/photo-originals/pictures/`.
-- Public derivatives inside `public/derived/runs/`.
-- Derivative lookups generated into `generated/run-image-manifest.ts` and `public/derived/runs/manifest.json`.
+- Original masters in the private R2 prefix `masters/runs/`.
+- Public WebP derivatives, with the branded watermark, in the R2 prefix `pictures/runs/`.
+- Photo sizes in the R2 index `manifests/index/runs.json`, never in Git. See `docs/run-image-r2-pipeline.md`.
 
-The run-image pipeline now migrates series originals out of `public/pictures/` and generates responsive AVIF/WebP derivatives with a branded watermark for public delivery. Legacy non-run content can stay in `public/pictures/` until it is migrated separately.
+Legacy non-run content can stay in `public/pictures/` until it is migrated separately.
 
 ## Migration Workflow
 
@@ -51,19 +51,11 @@ What it does:
 - normalizes `price` and `stock` as numbers
 - validates that referenced images exist in `public/pictures`
 
-Then build the public derivatives:
+Then add the new photos to the R2 index:
 
 ```bash
-node scripts/generate-run-image-derivatives.mjs --migrate
+npm run run-images:sync
 ```
-
-What it does:
-
-- moves run-only source masters into `assets/photo-originals/pictures/`
-- generates responsive `thumb`, `card`, `detail`, and `social` derivatives
-- writes AVIF + WebP assets to `public/derived/runs/`
-- emits an inventory report to `docs/run-image-inventory.md`
-- updates the generated manifest consumed by `RunImage.vue` and `utils/runs.ts`
 
 Validation-only mode:
 
