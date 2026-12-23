@@ -6,6 +6,7 @@ import { createJarryLandmarks } from './jarry-landmarks.js'
 import { createJarryRoadworks } from './jarry-roadworks.js'
 import { LANDMARK_SITES } from './jarry-landmark-sites.js'
 import { groundHeight, padPoint, siteFoundations, siteHeights } from './jarry-elevation.js'
+import { createGroundPan } from './jarry-touch.js'
 import { projectStreetLabels } from './jarry-streets.js'
 import { BANK_POSITION, BANK_SCALE, createBankExterior } from './bank/exterior.js'
 
@@ -23,6 +24,8 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   renderer.setClearColor(0x000000, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.06
@@ -47,8 +50,11 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   controls.panSpeed = 0.8
   controls.mouseButtons.LEFT = THREE.MOUSE.PAN
   controls.mouseButtons.RIGHT = THREE.MOUSE.PAN
-  controls.touches.ONE = THREE.TOUCH.PAN
-  controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
+  // OrbitControls still handles mouse, wheel and capture. Touch uses a
+  // ground-plane pan and a zoom anchored to the two fingers.
+  controls.touches.ONE = controls.touches.TWO = null
+  const pan = createGroundPan(viewOffset)
+  const center = { x: 0, y: 0, width: 1, top: 0 }
   controls.update()
 
   scene.add(new THREE.HemisphereLight(0xfbf3d9, 0x779f99, 1.8))
@@ -94,13 +100,17 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   }
   const dummy = new THREE.Object3D()
   function batch(size, pos, color, rotation = [0, 0, 0], kind = 'box') {
-    const key = `${kind}:${color}`
-    if (!batches.has(key)) batches.set(key, { color, kind, matrices: [] })
+    // Keep tree instances spatially local so zooming in culls whole groves.
+    const tree = kind === 'canopy' || kind === 'cylinder'
+    const key = tree ? `${kind}:${Math.floor(pos[0] / 48)}:${Math.floor(pos[2] / 48)}` : kind
+    if (!batches.has(key)) batches.set(key, { kind, matrices: [], colors: [] })
     dummy.position.set(...pos)
     dummy.rotation.set(...rotation)
     dummy.scale.set(...size)
     dummy.updateMatrix()
-    batches.get(key).matrices.push(dummy.matrix.clone())
+    const group = batches.get(key)
+    group.matrices.push(dummy.matrix.clone())
+    group.colors.push(color)
   }
   const siteBatch = id => (size, [x, y, z], ...rest) => batch(size, [x, y + siteHeights[id], z], ...rest)
   const canopy = new THREE.IcosahedronGeometry(1,0)
@@ -232,14 +242,19 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   delivery.rotation.y=Math.PI/2
   const traffic=truck(palette.coral,0.095)
   const traffic2=truck(0x7ba8a4,0.09)
-  for(const {color,kind,matrices} of batches.values()) {
-    const instanced=new THREE.InstancedMesh(batchGeometries[kind],material(color),matrices.length)
-    matrices.forEach((matrix,index)=>instanced.setMatrixAt(index,matrix))
+  const tint = new THREE.Color()
+  for(const {colors,kind,matrices} of batches.values()) {
+    const instanced=new THREE.InstancedMesh(batchGeometries[kind],material(0xffffff),matrices.length)
+    matrices.forEach((matrix,index)=>{
+      instanced.setMatrixAt(index,matrix)
+      instanced.setColorAt(index,tint.setHex(colors[index]))
+    })
     instanced.castShadow=true
     instanced.receiveShadow=true
     scene.add(instanced)
   }
 
+  batches.clear()
   const beaconMaterial=new THREE.MeshStandardMaterial({color:0xff8d3b,emissive:0xff6425,emissiveIntensity:1.5,roughness:0.3})
   materials.set('beacon',beaconMaterial)
   const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.22,0.29,12),beaconMaterial)
@@ -289,14 +304,18 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   let down=null
   let selectedProject=null
   let gestureHadMultiplePointers=false
-  const pointers=new Set()
+  const pointers=new Map()
   const projection=new THREE.Vector3()
   const raycaster=new THREE.Raycaster()
   const pointer=new THREE.Vector2()
   let previousLabels=[]
-  let streetView=''
+  let labelView=''
+  let dirty=true
 
   function publishLabels() {
+    const nextView=[width,height,camera.zoom,...controls.target.toArray(),selectedProject,bottomInset].join(':')
+    if(nextView===labelView) return
+    labelView=nextView
     const labels=markerData.map(({id,position,selectedOnly,labelOffset=0})=>{
       projection.copy(position).project(camera)
       return {id,x:(projection.x+1)*width/2,y:(1-projection.y)*height/2-labelOffset,visible:(!selectedOnly||id===selectedProject)&&Math.abs(projection.x)<1.08&&Math.abs(projection.y)<1.08&&projection.z<1}
@@ -314,20 +333,19 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
       previousLabels=labels
       onLabels(labels)
     }
-    const nextStreetView=[width,height,camera.zoom,controls.target.x,controls.target.z,selectedProject,bottomInset].join(':')
-    if(nextStreetView!==streetView) {
-      streetView=nextStreetView
-      onStreetLabels(projectStreetLabels(camera,width,height,labels))
-    }
+    onStreetLabels(projectStreetLabels(camera,width,height,labels))
   }
   function render() {
     if(disposed||!active||!pageVisible) return
     camera.updateMatrixWorld()
+    // Camera motion alone changes neither world transforms nor the sun map.
+    scene.matrixWorldAutoUpdate=renderer.shadowMap.needsUpdate
     renderer.render(scene,camera)
     renderCount++
     publishLabels()
   }
   function updateAnimation(dt) {
+    renderer.shadowMap.needsUpdate=true
     elapsed+=dt
     bank.update(dt)
     for(const [vehicle,t,reverse] of [[traffic,(elapsed*0.016)%1,false],[traffic2,(elapsed*0.013+0.4)%1,true]]) {
@@ -349,11 +367,17 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     }
   }
   function animate(time) {
-    frameId=0
-    if(disposed||!active||!pageVisible) return
+    if(disposed||!active||!pageVisible) {frameId=0;return}
+    const ambient=!paused&&!reducedMotion&&!pointers.size&&!tween
+    // Limit only the ambient loop. Camera changes always take the next frame.
+    if(!dirty&&!tween&&ambient&&time-lastTime<1000/30-1) {
+      frameId=requestAnimationFrame(animate)
+      return
+    }
+    dirty=false
     const dt=Math.min(lastTime?(time-lastTime)/1000:0,0.06)
     lastTime=time
-    if(!paused&&!reducedMotion) updateAnimation(dt)
+    if(ambient) updateAnimation(dt)
     if(tween) {
       const progress=Math.min((time-tween.start)/tween.duration,1)
       const eased=1-Math.pow(1-progress,3)
@@ -369,10 +393,17 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
       }
     }
     render()
-    if((!paused&&!reducedMotion)||tween) frameId=requestAnimationFrame(animate)
+    // controls.update() may emit change during a tween. Keep only one RAF.
+    frameId=0
+    if((!paused&&!reducedMotion&&!pointers.size)||tween) frameId=requestAnimationFrame(animate)
   }
   function requestRender() {
+    dirty=true
     if(!frameId&&!disposed&&active&&pageVisible) frameId=requestAnimationFrame(animate)
+  }
+  function worldChanged() {
+    renderer.shadowMap.needsUpdate=true
+    requestRender()
   }
   function settleTween() {
     if(!tween) return
@@ -421,7 +452,9 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   controls.addEventListener('start',settleTween)
   let bottomInset=0
   function frameViewport() {
-    camera.setViewOffset(width,height,0,Math.min(bottomInset,height*.75)/2,width,height)
+    const inset=Math.min(bottomInset,height*.75)/2
+    camera.setViewOffset(width,height,0,inset,width,height)
+    center.y=center.top+height/2-inset
     camera.updateProjectionMatrix()
     requestRender()
   }
@@ -429,6 +462,9 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     const rect=container.getBoundingClientRect()
     width=Math.max(rect.width,1)
     height=Math.max(rect.height,1)
+    center.width=width
+    center.x=rect.left+width/2
+    center.top=rect.top
     const aspect=width/height
     // Fit the projected geographic extent, including the north and port tips.
     camera.updateMatrixWorld()
@@ -451,15 +487,32 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     if(!active) return
     // A synthetic mousedown after touchend would steal focus from the place title.
     if (event.pointerType === 'touch' && event.cancelable) event.preventDefault()
-    pointers.add(event.pointerId)
+    settleTween()
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY})
     if(pointers.size===1) {down={x:event.clientX,y:event.clientY,moved:false,project:event.target.closest?.('[data-project]')?.dataset.project};gestureHadMultiplePointers=false}
     else gestureHadMultiplePointers=true
   }
   function onPointerMove(event) {
+    const point=pointers.get(event.pointerId)
+    if(!point||!active) return
     if(down&&Math.hypot(event.clientX-down.x,event.clientY-down.y)>7) down.moved=true
+    if(event.pointerType!=='touch') return
+    const next={x:event.clientX,y:event.clientY}
+    if(pointers.size<=2) {
+      const other=pointers.size===2?[...pointers.values()].find(value=>value!==point):null
+      pan(camera,controls,point,next,other,center)
+      requestRender()
+    }
+    pointers.set(event.pointerId,next)
+  }
+  function releasePointer(event) {
+    if(pointers.delete(event.pointerId)&&!pointers.size) {
+      lastTime=0
+      requestRender()
+    }
   }
   function onPointerUp(event) {
-    pointers.delete(event.pointerId)
+    releasePointer(event)
     if(!active) {down=null;return}
     if(!down||down.moved||gestureHadMultiplePointers||Math.hypot(event.clientX-down.x,event.clientY-down.y)>7) {if(!pointers.size)down=null;return}
     const project=down.project
@@ -471,7 +524,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     const hit=raycaster.intersectObjects(pickables,false)[0]
     if(hit) onSelect(hit.object.userData.projectId)
   }
-  function onPointerCancel(event) {pointers.delete(event.pointerId);down=null}
+  function onPointerCancel(event) {releasePointer(event);down=null}
   function onKeyDown(event) {
     if(!active) return
     if(event.target!==container&&event.target!==renderer.domElement) return
@@ -493,17 +546,24 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     controls.update()
     requestRender()
   }
+  function stopRendering() {
+    pointers.clear()
+    down=null
+    cancelAnimationFrame(frameId)
+    frameId=0
+    settleTween()
+  }
   function visibilityChange() {
     pageVisible=!document.hidden
     lastTime=0
-    if(!pageVisible) {cancelAnimationFrame(frameId);frameId=0;settleTween()}
+    if(!pageVisible) stopRendering()
     else requestRender()
   }
   function motionChange(event) {
     reducedMotion=event.matches
     lastTime=0
     if(reducedMotion) {finishTween();bank.settle()}
-    requestRender()
+    worldChanged()
   }
   function contextLost(event) {
     event.preventDefault()
@@ -514,6 +574,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
   function contextRestored() {
     if(disposed) return
     contextIsLost=false
+    renderer.shadowMap.needsUpdate=true
     syncActive()
     onReady()
   }
@@ -538,7 +599,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     active=requestedActive&&!contextIsLost
     controls.enabled=active
     lastTime=0
-    if(!active) {cancelAnimationFrame(frameId);frameId=0;settleTween()}
+    if(!active) stopRendering()
     else requestRender()
   }
   function setActive(value) {
@@ -583,9 +644,9 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     getView() {return {target:controls.target.toArray(),zoom:camera.zoom}},
     getDebug() {return {cameraFlying:!!tween,selectedProject,terrain:terrain.counts,landmarks:landmarks.counts,roadworks:roadworks.counts,bounds:WORLD_BOUNDS,bank:bank.getDebug(),active,requestedActive,contextIsLost,paused,reducedMotion,repaired,disposed,renderCount,view:{target:controls.target.toArray(),zoom:camera.zoom},frameScheduled:!!frameId,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}},
     setView(view) {if(view?.target?.length===3) return moveTo(new THREE.Vector3(...view.target),THREE.MathUtils.clamp(view.zoom||1,controls.minZoom,controls.maxZoom));return Promise.resolve()},
-    setPaused(value) {paused=value;lastTime=0;if(value) bank.settle();requestRender()},
-    setScoloReady(ready) { movingTruck.visible = ready; requestRender() },
-    setBankState(state) {bank.setState(state,{animate:active&&!paused&&!reducedMotion});requestRender()},
+    setPaused(value) {paused=value;lastTime=0;if(value) bank.settle();worldChanged()},
+    setScoloReady(ready) { movingTruck.visible = ready; worldChanged() },
+    setBankState(state) {bank.setState(state,{animate:active&&!paused&&!reducedMotion});worldChanged()},
     setActive,
     setRepaired(value) {
       repaired=value
@@ -594,7 +655,7 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
       beaconMaterial.emissiveIntensity=value?0.35:1.5
       alarmLight.intensity=value?0:7
       if(!value) {delivery.position.set(depot.x+1.5,siteHeights.quilivreou+0.12,depot.z+3);delivery.rotation.y=Math.PI/2}
-      requestRender()
+      worldChanged()
     },
     dispose() {
       if(disposed) return

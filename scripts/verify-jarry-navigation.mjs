@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
-// Real touch events exercise OrbitControls and the map's own selection handler.
+// Real touch events exercise the ground-plane camera and the selection handler.
 // No target coordinates, geographic dimensions or numerical zoom are prescribed.
 const baseURL = process.env.DEMO_URL || 'http://127.0.0.1:3096/macomisyon'
 const output = '.impeccable/review/jarry-navigation'
@@ -136,7 +136,10 @@ try {
   })
   await test('Glisser déplace le terrain en X/Z sans changer sa hauteur ni sélectionner', async () => {
     const before = await reset()
+    const start = await markerPoint('quilivreou')
     const after = await drag(touch, { dx: 72, dy: 85 })
+    const end = await markerPoint('quilivreou')
+    assert.ok(Math.abs(end.x - start.x - 72) < 1 && Math.abs(end.y - start.y - 85) < 1, 'Le terrain suit le doigt sur les deux axes')
     assert.ok(Math.hypot(after.target[0] - before.target[0], after.target[2] - before.target[2]) > .1, 'Le geste doit déplacer la cible sur le terrain')
     assert.ok(Math.abs(after.target[1] - before.target[1]) < 1e-6, `Hauteur de cible modifiée par le glisser: ${before.target[1]} → ${after.target[1]}`)
     assert.deepEqual(await selected(), [], 'Un glisser ne sélectionne aucun lieu')

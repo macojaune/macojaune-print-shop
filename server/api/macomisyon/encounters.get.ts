@@ -1,15 +1,13 @@
-import { encountersSince } from '../../../app/lib/macomisyon/scolo/model.js'
+import { fetchScoloEncounters, scoloSite } from '../../utils/scolo-feed.mjs'
 
-export default defineEventHandler(async () => {
+export default defineEventHandler(async event => {
+  setResponseHeader(event, 'Cache-Control', 'no-store')
   const { scoloOrigin, scoloCampaignStart } = useRuntimeConfig()
-  if (!scoloOrigin) throw createError({ statusCode: 503, statusMessage: 'Scolo is not configured' })
-  let feed: { encounters: { weapon: string, occurredAt: string }[] }
+  const origin = scoloSite(scoloOrigin)
+  if (!origin) throw createError({ statusCode: 503, statusMessage: 'Scolo is not configured' })
   try {
-    feed = await $fetch<typeof feed>('/api/macomisyon/encounters', {
-      baseURL: scoloOrigin, timeout: 5000, retry: 0,
-    })
+    return { encounters: await fetchScoloEncounters(origin, scoloCampaignStart) }
   } catch {
     throw createError({ statusCode: 502, statusMessage: 'Scolo unavailable' })
   }
-  return { encounters: encountersSince(feed?.encounters, scoloCampaignStart) }
 })

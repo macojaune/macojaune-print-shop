@@ -87,22 +87,10 @@ La fiche de lieu remplace le bandeau inférieur : fenêtre à droite sur grand �
 
 Ces contrôles portent sur l'application locale compilée, pas sur un déploiement distant ni un téléphone physique. Le push demandé vise la branche Git `develop`.
 
-## Scolo / BÈT a milpat — 7 novembre 2026
+## Scolo · La maison aux cartons
 
-Le lieu « L’abri aux trois bornes » ajoute un auvent jaune, trois bornes statiques et une sandale sur le toit. Son emplacement `x: -10, z: -22` est fictif, sur une surface industrielle cartographiée libre. Il ne désigne aucune adresse privée et ne remplace aucun bâtiment. Le relief, les routes, la végétation et les autres lieux sont conservés.
+La maison créole en coupe remplace l’ancien abri aux bornes sur le même emplacement fictif, en zone industrielle. Ce lieu ne désigne aucune adresse privée. Son repère et la liste gardent le nom du projet pour la découverte à l’intérieur.
 
-Le repère et la liste restent anonymes. Dans la fiche, « Regarder sous l’auvent » révèle Scolo / BÈT a milpat et exactement trois steps :
+La sandale au sol et le coutelas sur la table ouvrent les fiches des mini-jeux. Les coches indiquent les jeux débloqués sur Scolo. La porte entrouverte du placard est le seul indice avant la révélation de son contenu par le flux. Le camion apparaît à l’extérieur comme à l’intérieur quand le déménagement est prêt.
 
-- `scolo-mini-jeu-1`, jeu Scolo `1`, « mini-jeu 1 » : sandale, survie. Disponible en production sur Scolo.
-- `scolo-mini-jeu-2`, jeu Scolo `2`, « mini-jeu 2 » : Digrain, tir par vagues et réserve de pression. DEV uniquement à cette livraison.
-- `scolo-mini-jeu-3`, jeu Scolo `3`, « mini-jeu 3 » : coutelas, lancer balistique avec angle et puissance. DEV uniquement à cette livraison.
-
-Les trois steps ont `status: 'prepared'` et `completionCriteria: null`. Ils n'ont aucun objectif actif, seuil, compteur, score, gain, contrôle de validation ou événement de progression. L'ouverture de la fiche et de sa présentation ne valide rien et ne persiste rien. Les classements `/?classement=1`, `2`, `3` ne sont ni des liens de lancement ni des preuves d'accomplissement ; aucun lien de classement n'est ajouté ici. Les règles des jeux restent dans `macojaune/scolo-web`.
-
-La disponibilité des jeux est celle du périmètre transmis pour cette livraison ; elle n'est pas synchronisée automatiquement. Les futurs critères demandent une décision séparée. Cette intégration n'effectue aucune promotion PROD.
-
-## Scolo · Le dernier carton
-
-La maison créole en coupe occupe l’emplacement de l’ancien abri. Le repère et la liste ouvrent un intérieur 3D avec trois postes et le même carnet de Komisyon que le dépôt et la banque. Chaque étape demande une partie terminée simulée. La Sandale (jeu 1) ferme le carton de vaisselle, le Coutelas (jeu 3) charge le camion et Digrain (jeu 2) déclenche le déménagement. La démo conserve cette progression sur l’appareil. La liste donne accès aux mêmes actions sans WebGL.
-
-Le bouton « Jouer sur Scolo » ouvre la dernière rencontre, qui détermine l’arme jouable. Les classements publics de la Sandale et du Coutelas restent consultables dans la fiche projet. Digrain reste annoncé pour plus tard sur le site public. Les simulations de la carte n’envoient aucun score à Scolo.
+L’ardoise affiche les jours depuis la dernière rencontre, la session de paris et les ZIKAK misés. Écraser un scolo dans la miniature n’enregistre ni rencontre ni score. Les mini-jeux, les paris et les classements restent hébergés par Scolo. Le carnet HTML propose les mêmes fiches et les mêmes liens sans WebGL ni JavaScript. Voir le [contrat des données](macomisyon-integration.md#lire-les-rencontres-de-scolo).
