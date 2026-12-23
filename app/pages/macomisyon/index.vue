@@ -4,6 +4,7 @@ import { STORAGE_KEY as DEPOT_STORAGE_KEY, createStore } from '../../lib/macomis
 import { createScoloStore, scoloState as houseProgress, weapons as scoloWeapons } from '../../lib/macomisyon/scolo/model.js'
 import { describePlaces, journalUrl, placeStatus } from '../../lib/macomisyon/places.js'
 import { BANK_STORAGE_KEY, bankProgress, createBankStore, isBankDemo, simulateBankCampaign } from '../../lib/macomisyon/bank/model.js'
+import { createStudioSimulation, studioReady, studioStages } from '../../lib/macomisyon/studio/model.js'
 import { devToolsFlag, registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
@@ -97,12 +98,46 @@ function resumeEncounters() {
   scoloStore.reset()
   try { localStorage.removeItem(overrideKey) } catch { /* Memory-only simulation. */ }
 }
+type StudioStage = { id: string, label: string, title: string, goal: number, unit: string, todo: string, done: string, action: string, url: string }
+type StudioSpot = { slug: string, title: string, city: string, image: string, photo: string, creditName: string, creditUrl: string | null, url: string }
+type StudioCounts = Record<string, number | null>
+type StudioFeed = { open: false } | {
+  open: true
+  project: { title: string, description: string, action: string, url: string }
+  stages: StudioStage[]
+  spots: StudioSpot[]
+  counts: StudioCounts | null
+}
+const studioFeed = shallowRef<StudioFeed | null>(null)
+const studioChecked = ref(false)
+const studio = computed(() => studioFeed.value?.open ? studioFeed.value : null)
+const simulatedStudio = shallowRef<StudioCounts | null>(null)
+const studioProgress = computed(() => studio.value ? studioStages(studio.value.stages, simulatedStudio.value ?? studio.value.counts) : [])
+let studioSimulation: ReturnType<typeof createStudioSimulation>
+let lastStudioRequest = -Infinity
+let fetchingStudio = false
+async function refreshStudio() {
+  const now = performance.now()
+  if (document.hidden || fetchingStudio || now - lastStudioRequest < (studioFeed.value ? 300000 : 30000)) return
+  lastStudioRequest = now
+  fetchingStudio = true
+  try {
+    const next = await $fetch<StudioFeed>('/api/macomisyon/studio', { timeout: 8000, retry: 0 })
+    if (alive) studioFeed.value = next
+  } catch { /* Keep the last known door. Unknown at first load means closed. */ } finally {
+    fetchingStudio = false
+    studioChecked.value = true
+  }
+}
 const bankLoaded = computed(() => bankFeed.value !== null)
 const bankUnlocked = computed(() => bankState.value.completed.includes('curiosity'))
 const inDepot = computed(() => route.query.lieu === 'depot-q')
 const inBank = computed(() => route.query.lieu === 'bank' && bankUnlocked.value)
 const inScolo = computed(() => route.query.lieu === 'scolo')
-const interior = computed(() => inDepot.value ? 'depot-q' : inBank.value ? 'bank' : inScolo.value ? 'scolo' : null)
+const inStudio = computed(() => route.query.lieu === 'studio' && !!studio.value)
+// Wait for the door before loading the whole map behind a direct link.
+const studioPending = computed(() => route.query.lieu === 'studio' && !studioChecked.value)
+const interior = computed(() => inDepot.value ? 'depot-q' : inBank.value ? 'bank' : inScolo.value ? 'scolo' : inStudio.value ? 'studio' : null)
 const inInterior = computed(() => !!interior.value)
 const selected = ref<string | null>(null)
 const panel = ref<'guide' | 'places' | 'help' | null>(null)
@@ -133,6 +168,7 @@ function refreshProgress() {
   void refreshHouse()
   void refreshDepot()
   void refreshBank()
+  void refreshStudio()
 }
 async function refreshDepot() {
   if (depotPending || document.hidden) return
@@ -174,9 +210,10 @@ const worldPlaces = computed(() => describePlaces({
   houseReady: scoloState.value.ready,
   depotRepaired: depotRepaired.value,
   bankUnlocked: bankUnlocked.value,
+  studioOpen: !!studio.value,
 }))
 const currentPlace = computed(() => worldPlaces.value.find(place => place.id === selected.value))
-const journal = computed(() => journalUrl(route.query.lieu))
+const journal = computed(() => journalUrl(route.query.lieu, worldPlaces.value))
 // With JS enabled the HTML parser treats noscript children as raw text.
 // journalUrl only returns fixed local paths and never echoes the query.
 const noScriptLink = computed(() => `<a class="journal-access" href="${journal.value}">Découvrir les lieux et leurs Komisyon sans carte</a>`)
@@ -205,7 +242,9 @@ onMounted(() => {
   progressTimer = setInterval(refreshProgress, 30000)
   document.addEventListener('visibilitychange', refreshProgress)
   scoloStore = createScoloStore()
+  studioSimulation = createStudioSimulation()
   if (devTools) {
+    simulatedStudio.value = studioSimulation.getCounts()
     try { if (localStorage.getItem(overrideKey) === '1') simulatedHouse.value = scoloStore.getState() } catch { /* Storage may be disabled. */ }
   }
   unregisterDev = registerDevSections('world', devWorldSections)
@@ -244,7 +283,7 @@ watch([placeWindow, loaded, inInterior], () => {
 
 watch(interior, async (value, previous) => {
   panel.value = null
-  if (!value) selected.value = previous === 'bank' ? 'memebank' : previous === 'scolo' ? 'scolo' : 'quilivreou'
+  if (!value) selected.value = worldPlaces.value.find(place => place.interior === previous)?.id ?? 'quilivreou'
   await nextTick()
   if (!alive) return
   if (value) backButton.value?.focus({ preventScroll: true })
@@ -311,6 +350,17 @@ watch([() => route.query.lieu, bankUnlocked, bankLoaded], ([lieu, unlocked, read
     void router.replace({ path: '/macomisyon', query })
   }
 }, { immediate: true })
+// A direct link to the closed studio lands on its place, like any other visitor.
+watch([() => route.query.lieu, studioChecked, studio], ([lieu, checked, open]) => {
+  if (lieu !== 'studio' || !checked || open) return
+  selected.value = 'shootareas'
+  const query = { ...route.query }; delete query.lieu
+  void router.replace({ path: '/macomisyon', query })
+}, { immediate: true })
+
+function simulateStudio(counts: StudioCounts | null) {
+  simulatedStudio.value = counts ? studioSimulation.replace(counts) : studioSimulation.clear()
+}
 
 async function bankAction(action: string, id?: string) {
   if (!devTools || !bankLoaded.value) return
@@ -337,15 +387,34 @@ function resumeBank() {
 
 // Simulation controls live in the development panel, outside the product UI.
 let unregisterDev: (() => void) | undefined
-const devContext = computed(() => inDepot.value ? 'Intérieur · Le Dépôt Q' : inBank.value ? 'Intérieur · La banque' : inScolo.value ? 'Intérieur · La maison aux cartons'
+const devContext = computed(() => inDepot.value ? 'Intérieur · Le Dépôt Q' : inBank.value ? 'Intérieur · La banque' : inScolo.value ? 'Intérieur · La maison aux cartons' : inStudio.value ? 'Intérieur · La maison sur l’eau'
   : currentPlace.value ? 'Carte · ' + currentPlace.value.name : 'Carte')
 function presetDepot(id: string) {
   if (depotFeed.value?.active === false) demoRepaired.value = createStore().preset(id).state.repaired
 }
 function resetEverything() {
   try { for (const key of [guideKey, DEPOT_STORAGE_KEY, BANK_STORAGE_KEY]) localStorage.removeItem(key) } catch { /* Reload anyway. */ }
+  simulateStudio(null)
   resumeEncounters()
   window.location.assign('/macomisyon')
+}
+function devStudioSection(feed: Extract<StudioFeed, { open: true }>) {
+  const counts = simulatedStudio.value ?? feed.counts ?? {}
+  const base = Object.fromEntries(feed.stages.map(stage => [stage.id, counts[stage.id] ?? 0]))
+  return [{
+    id: 'studio', title: 'La maison sur l’eau', context: inStudio.value ? 'interior' as const : 'map' as const, focus: selected.value === 'shootareas',
+    status: `${studioProgress.value.filter(stage => stage.completed).length}/${feed.stages.length} étapes`,
+    note: simulatedStudio.value ? 'Simulation locale active.' : feed.counts ? 'Compteurs réels.' : 'Compteurs pas encore branchés.',
+    actions: [
+      ...studioProgress.value.flatMap(stage => [
+        { id: stage.id + '-add', label: stage.label + ' · +1', disabled: stage.completed, run: () => simulateStudio({ ...base, [stage.id]: (base[stage.id] ?? 0) + 1 }) },
+        { id: stage.id, label: stage.label + ' · fait', disabled: stage.completed, run: () => simulateStudio({ ...base, [stage.id]: stage.goal }) },
+      ]),
+      { id: 'ready', label: 'Toutes les étapes', disabled: studioReady(studioProgress.value), run: () => simulateStudio(Object.fromEntries(feed.stages.map(stage => [stage.id, stage.goal]))) },
+      { id: 'reset', label: 'Remettre à zéro', tone: 'reset' as const, run: () => simulateStudio(Object.fromEntries(feed.stages.map(stage => [stage.id, 0]))) },
+      { id: 'live', label: 'Arrêter la simulation', disabled: !simulatedStudio.value, run: () => simulateStudio(null) },
+    ],
+  }]
 }
 function devWorldSections() {
   const scolo = {
@@ -366,6 +435,8 @@ function devWorldSections() {
     actions: [{ id: 'reset-all', label: 'Repartir en nouveau visiteur', tone: 'reset' as const, run: resetEverything }],
   }
   if (inScolo.value) return [scolo, global]
+  const studioDev = studio.value ? devStudioSection(studio.value) : []
+  if (inStudio.value) return [...studioDev, global]
   const resume = { id: 'live', label: 'Reprendre les visites de la campagne', run: resumeBank }
   if (inBank.value && simulatedBank.value) return [
     { id: 'memebank', title: 'La banque', context: 'interior' as const, actions: [resume] }, global,
@@ -392,7 +463,7 @@ function devWorldSections() {
         { id: 'reset', label: 'Réinitialiser le dépôt', tone: 'reset' as const, run: () => presetDepot('start') },
       ],
     }] : []),
-    scolo, global,
+    ...studioDev, scolo, global,
   ]
 }
 
@@ -447,7 +518,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 
 <template>
   <main class="maco-game" @keydown.esc="escapePanel">
-    <a class="game-skip" :href="inBank ? '#bank-missions' : inScolo ? '#scolo-missions' : '#project-access'">{{ inScolo ? 'Aller aux mini-jeux' : inBank ? 'Aller aux Komisyon' : 'Aller aux lieux' }}</a>
+    <a class="game-skip" :href="inBank ? '#bank-missions' : inScolo ? '#scolo-missions' : inStudio ? '#studio-stages' : '#project-access'">{{ inStudio ? 'Aller aux étapes' : inScolo ? 'Aller aux mini-jeux' : inBank ? 'Aller aux Komisyon' : 'Aller aux lieux' }}</a>
     <header class="game-header">
       <NuxtLink to="/" class="site-return"><GameIcon name="back" :size="16" /><span>Retour au site</span></NuxtLink>
       <h1>Maco’misyon<span aria-hidden="true">.</span></h1>
@@ -456,15 +527,16 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
     <!-- eslint-disable-next-line vue/no-v-html -- static markup with an allowlisted local URL, see noScriptLink -->
     <noscript v-html="noScriptLink" />
     <section class="game-console" :class="{ 'is-interior': inInterior }" aria-label="Le monde de Maco’misyon">
-      <div v-if="inInterior" class="console-topline" :class="{ 'house-bar': inScolo }">
+      <div v-if="inInterior" class="console-topline" :class="{ 'house-bar': inScolo || inStudio }">
         <button ref="backButton" class="world-back" type="button" @click="leavePlace"><GameIcon name="back" />Retour au monde</button>
         <div v-if="inScolo" id="scolo-tools" />
+        <div v-else-if="inStudio" id="studio-tools" />
       </div>
 
       <div ref="gameStage" class="game-stage">
         <div v-show="!inInterior" class="world-layer" :class="{ 'has-place': currentPlace && !panel }">
           <ClientOnly>
-            <MacomisyonJarryMap v-if="!inScolo || loaded" ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
+            <MacomisyonJarryMap v-if="!(inScolo || inStudio || studioPending) || loaded" ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
           <MacomisyonWorldLoading v-if="!inInterior && !loaded && !mapError" class="map-loading" status="Chargement de la carte…" />
           <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal">Voir les lieux</a></div>
@@ -537,6 +609,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
         </div>
 
         <LazyMacomisyonScoloHouse v-if="inScolo" :inert="loadingInterior" :state="scoloState" :feed="houseFeed" :simulated="!!simulatedHouse" :feed-status="simulatedHouse ? 'ready' : feedStatus" @ready="interiorReady = true" @unavailable="interiorError = $event" />
+        <LazyMacomisyonStudioHouse v-if="inStudio && studio" :inert="loadingInterior" :project="studio.project" :stages="studioProgress" :spots="studio.spots" :simulated="!!simulatedStudio" @ready="interiorReady = true" @unavailable="interiorError = $event" />
         <ClientOnly v-if="inBank">
           <LazyMacomisyonMemeBank :inert="loadingInterior" :state="bankState" @ready="interiorReady = true" @unavailable="interiorError = $event" @action="bankAction" />
         </ClientOnly>
@@ -549,13 +622,13 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
         </ClientOnly>
         <MacomisyonWorldLoading
           v-if="loadingInterior"
-          :status="inDepot ? 'Ouverture du dépôt…' : inBank ? 'Ouverture de la banque…' : 'Ouverture de la maison…'"
+          :status="inDepot ? 'Ouverture du dépôt…' : inBank ? 'Ouverture de la banque…' : inStudio ? 'Ouverture du studio…' : 'Ouverture de la maison…'"
         />
       </div>
     </section>
 
     <footer class="game-footer">
-      <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : 'Scolo · La maison aux cartons' }}</span>
+      <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : inStudio ? studio?.project.title + ' · La maison sur l’eau' : 'Scolo · La maison aux cartons' }}</span>
       <a class="journal-link" :href="journal">Version sans carte</a>
       <a class="feedback-link" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer">Signaler un bug ou une amélioration</a>
     </footer>
