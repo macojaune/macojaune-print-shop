@@ -242,7 +242,7 @@ export async function finalizeSeriesImports(repoRoot, options = {}) {
     await runScript(repoRoot, "scripts/sync-runs-content-model.mjs", ["--write"], stdio)
 
     onProgress?.("images", "Running images:sync")
-    await runScript(repoRoot, "scripts/generate-run-image-derivatives.mjs", [], stdio)
+    await runScript(repoRoot, "scripts/sync-run-image-index.mjs", [], stdio)
 
     await writeJsonAtomic(paths.finalizedPath, {
       token: dirtyState.token,

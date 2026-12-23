@@ -18,9 +18,10 @@ This repo now uses a Cloudflare R2-backed run-image flow for run-catalog imports
 ## Build Flow
 
 - [`scripts/backfill-run-images-to-r2.mjs`](/Users/marvinl/Documents/DEV/macojaune-web/scripts/backfill-run-images-to-r2.mjs) performs the catalog cutover by uploading legacy run masters directly to R2 with stable asset ids and rewriting `content/runs/*.md` to canonical `/media/runs/*` refs.
-- [`scripts/generate-run-image-derivatives.mjs`](/Users/marvinl/Documents/DEV/macojaune-web/scripts/generate-run-image-derivatives.mjs) now treats `/media/runs/*` as the source of truth and rebuilds the local helper manifest from public R2 manifests.
-- The same script now resolves `/media/runs/*` refs by fetching their public R2 manifests from `NUXT_PUBLIC_MEDIA_BASE_URL/manifests/runs/...`.
-- The generated TypeScript manifest remains the source for responsive image rendering in the frontend.
+- The index `manifests/index/runs.json` on R2 maps each `/media/runs/<asset-id>` to its master `[width, height]`. It is not stored in Git. `npm run run-images:sync` adds the photos used in `content/runs` (`--dry-run` shows what would be added). Entries are only added, because DEV and PROD builds share this index.
+- During the build, `modules/run-image-sizes.ts` reads the index and appends `#<width>x<height>` to every photo of the `runs` collection. A photo missing from the index is resolved from its own R2 manifest. The build fails if the index cannot be read.
+- `app/utils/runs.ts` computes the responsive image URLs from that size. Its `variantWidths` must match `variantPresets` in `server/utils/r2-images.ts`. The browser never downloads the index.
+- A local content cache created before a photo got its size still works through the `/media/runs/*` redirect; delete `.data/content` to refresh it.
 
 ## Required Environment
 

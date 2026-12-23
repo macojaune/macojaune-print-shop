@@ -1,5 +1,5 @@
-import { runImageManifest } from "../../generated/run-image-manifest"
-import { isAbsoluteUrl } from "./run-media"
+import { DEFAULT_ASSET_BASE_URL } from "../../lib/asset-url"
+import { RUN_MEDIA_PREFIX, isAbsoluteUrl } from "./run-media"
 
 type GalleryImage = {
   src?: string
@@ -19,8 +19,15 @@ export type SeriesGalleryTile = {
 
 export type RunImageVariantName = "thumb" | "card" | "detail" | "social"
 
-type ManifestVariant = {
-  webp?: { src: string; width: number; height: number }[]
+type RunImageSource = { src: string; width: number; height: number }
+
+// Widths published on R2 for each variant, besides the master width.
+// Keep in sync with variantPresets in server/utils/r2-images.ts.
+const variantWidths: Record<RunImageVariantName, number[]> = {
+  thumb: [320, 640],
+  card: [480, 768, 1080],
+  detail: [768, 1280, 1680],
+  social: [1200],
 }
 
 export type ProductLike = {
@@ -144,38 +151,31 @@ export function getSeriesHeroImage(run?: RunLike) {
   return run?.heroImage || getSeriesCoverImage(run)
 }
 
-function getVariantEntry(
-  src: string | undefined,
-  variant: RunImageVariantName,
-): ManifestVariant | undefined {
-  if (!src) {
-    return undefined
+// Run photos carry their master size ("/media/runs/<asset-id>#<width>x<height>"),
+// added at build time by modules/run-image-sizes.ts.
+function getVariantSources(src: string | undefined, variant: RunImageVariantName): RunImageSource[] {
+  const match = src?.startsWith(RUN_MEDIA_PREFIX) ? src.match(/^([^#]+)#(\d+)x(\d+)$/) : null
+
+  if (!match) {
+    return []
   }
 
-  const manifestEntry = runImageManifest[src as keyof typeof runImageManifest]
+  const assetId = match[1]!.slice(RUN_MEDIA_PREFIX.length)
+  const masterWidth = Number(match[2])
+  const masterHeight = Number(match[3])
 
-  if (!manifestEntry) {
-    return undefined
-  }
-
-  const variantMap = {
-    thumb: manifestEntry.thumb,
-    card: manifestEntry.card,
-    detail: manifestEntry.detail,
-    social: manifestEntry.social,
-  }
-
-  return variantMap[variant]
+  return [...variantWidths[variant].filter((width) => width < masterWidth), masterWidth].map((width) => ({
+    src: `${DEFAULT_ASSET_BASE_URL}/pictures/runs/${assetId}/${variant}-${width}.webp`,
+    width,
+    height: Math.round((masterHeight * width) / masterWidth),
+  }))
 }
 
 export function getRunImageUrl(
   src: string | undefined,
   variant: RunImageVariantName = "detail",
 ) {
-  const variantEntry = getVariantEntry(src, variant)
-  const derivedSource = variantEntry?.webp?.[variantEntry.webp.length - 1]?.src
-
-  return derivedSource || src || ""
+  return getVariantSources(src, variant).at(-1)?.src || src || ""
 }
 
 export function isAbsoluteImageUrl(src: string | undefined) {
@@ -186,24 +186,17 @@ export function getRunImageSrcSet(
   src: string | undefined,
   variant: RunImageVariantName = "detail",
 ) {
-  const variantEntry = getVariantEntry(src, variant)
-
-  if (!variantEntry?.webp?.length) {
-    return ""
-  }
-
-  return variantEntry.webp.map((entry) => `${entry.src} ${entry.width}w`).join(", ")
+  return getVariantSources(src, variant).map((entry) => `${entry.src} ${entry.width}w`).join(", ")
 }
 
 export function getRunImageDimensions(
   src: string | undefined,
   variant: RunImageVariantName = "detail",
 ) {
-  const variantEntry = getVariantEntry(src, variant)
-  const fallbackEntry = variantEntry?.webp?.[variantEntry.webp.length - 1]
+  const largest = getVariantSources(src, variant).at(-1)
 
   return {
-    width: fallbackEntry?.width,
-    height: fallbackEntry?.height,
+    width: largest?.width,
+    height: largest?.height,
   }
 }

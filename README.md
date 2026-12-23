@@ -84,7 +84,7 @@ npm run dev
 
 That command currently does three things:
 
-1. regenerates image manifests before startup
+1. updates the photo index on R2 (only when a new photo is used) and the project image manifest
 2. starts Nuxt with `.env`
 
 Useful supporting commands:
