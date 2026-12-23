@@ -90,5 +90,5 @@ export function createScoloLandmark() {
   group.add(truck)
   cube.dispose()
   for (const part of parts) part.dispose()
-  return { group, footprint: { width: .9, depth: .8 }, markerHeight: .9 }
+  return { group, footprint: { width: .9, depth: .8 }, markerHeight: .62, focusWidth: 11, focusHeight: .25 }
 }

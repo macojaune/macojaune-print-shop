@@ -20,7 +20,8 @@ const pickModel = async (page, id, name) => {
   const marker = page.locator(`[data-project="${id}"]`)
   const canvas = await page.locator('[data-jarry-canvas]').boundingBox()
   const before = await marker.boundingBox()
-  const centre = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 - 3 }
+  // A wide screen shows the model left of the place window, under its marker.
+  const centre = { x: before.x + before.width / 2, y: canvas.y + canvas.height / 2 - 3 }
   // Drag from the model itself: moving the map must not immediately refocus it.
   // Drag left: the place window opens to the right of the selection on desktop.
   await page.mouse.move(centre.x, centre.y)

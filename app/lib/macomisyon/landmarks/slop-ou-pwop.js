@@ -116,19 +116,20 @@ export function createSlopLandmark() {
   }
 
   const steel = 0x343448, zinc = 0x778383
-  beam(1.5, .025, .4, 0, .0125, 0, 0xcfc6ad)
+  beam(1.5, .025, .3, 0, .0125, 0, 0xcfc6ad)
   // Two uprights, a framed 4:3 board and a pair of unlit overhanging lamps.
-  for (const x of [-.30, .30]) {
-    beam(.10, .09, .16, x, .065, -.07, zinc)
-    beam(.047, .99, .064, x, .52, -.077, steel)
-    beam(.018, .02, .226, x, 1.106, .012, steel)
-    beam(.118, .032, .046, x, 1.102, .11, steel)
-    beam(.094, .012, .032, x, 1.081, .11, paper)
+  // The board spans the whole wall and stands clear of it, readable from afar.
+  for (const x of [-.48, .48]) {
+    beam(.14, .09, .14, x, .065, -.077, zinc)
+    beam(.07, 1.46, .064, x, .755, -.077, steel)
+    beam(.018, .02, .226, x, 1.531, .012, steel)
+    beam(.18, .032, .046, x, 1.527, .11, steel)
+    beam(.15, .012, .032, x, 1.506, .11, paper)
   }
-  beam(.994, .754, .057, 0, .715, -.016, ink)
-  beam(1.006, .018, .082, 0, 1.092, -.016, zinc)
-  beam(1.006, .018, .082, 0, .338, -.016, steel)
-  sheet(.96, .72, 0, .715, .016, 0, 0, 0, size, billboardHeight)
+  beam(1.484, 1.119, .057, 0, .9325, -.016, ink)
+  beam(1.5, .018, .082, 0, 1.499, -.016, zinc)
+  beam(1.5, .018, .082, 0, .366, -.016, steel)
+  sheet(1.44, 1.08, 0, .9325, .016, 0, 0, 0, size, billboardHeight)
 
   beam(1.484, .262, .032, 0, .156, .088, steel)
   beam(1.49, .016, .052, 0, .287, .088, zinc)
@@ -144,5 +145,5 @@ export function createSlopLandmark() {
   const artwork = new THREE.Mesh(mergeGeometries(prints), new THREE.MeshBasicMaterial({ map: printSheet(), toneMapped: false }))
   group.add(structure, artwork)
   for (const part of [...frame, ...prints]) part.dispose()
-  return { group, footprint: { width: 1.5, depth: .4 }, markerHeight: 1.18, labelOffset: 32, focusWidth: 2.8 }
+  return { group, occluder: structure, footprint: { width: 1.5, depth: .3 }, markerHeight: 1.6, labelOffset: 32, focusWidth: 21, focusHeight: .9 }
 }

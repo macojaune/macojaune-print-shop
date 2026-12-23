@@ -4,7 +4,7 @@ import { createKokoloLandmark } from './landmarks/kokolo.js'
 import { createMaggmaLandmark } from './landmarks/maggma.js'
 import { createOmaslaLandmark } from './landmarks/omasla.js'
 import { createSlopLandmark } from './landmarks/slop-ou-pwop.js'
-import { parkOnTerrain, seatOnTerrain } from './landmarks/placement.js'
+import { parkOnTerrain, rootInTerrain, seatOnTerrain } from './landmarks/placement.js'
 
 const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark, 'slop-ou-pwop': createSlopLandmark }
 
@@ -12,23 +12,32 @@ const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'm
 export function createJarryLandmarks(sites) {
   const group = new THREE.Group()
   group.name = 'neighbourhood-landmarks'
-  const markers = [], targets = {}, pickables = [], focusWidths = {}, locations = {}
+  const markers = [], targets = {}, pickables = [], occluders = [], focusWidths = {}, locations = {}
   for (const [id, site] of Object.entries(sites)) {
     const model = factories[id](site.model)
     const isCar = id === 'kokolo'
+    const scale = site.scale || 1
+    const footprint = { ...model.footprint, width: model.footprint.width * scale, depth: model.footprint.depth * scale }
+    model.group.scale.setScalar(scale)
     const base = isCar
-      ? parkOnTerrain(model.group, site, model.footprint)
-      : (() => {
-          const placement = seatOnTerrain(model.group, site, model.footprint, { round: id === 'maggma-studio', color: id === 'maggma-studio' ? 0x454b48 : 0xcfc6ad })
+      ? parkOnTerrain(model.group, site, footprint)
+      : model.rooted ? rootInTerrain(model.group, site, footprint) : (() => {
+          const placement = seatOnTerrain(model.group, site, footprint)
           group.add(placement.foundation)
           return placement.base
         })()
     group.add(model.group)
-    const target = new THREE.Vector3(site.x, base, site.z)
+    const target = new THREE.Vector3(site.x, base + (model.focusHeight || 0) * scale, site.z)
     targets[id] = target
-    markers.push({ id, position: target.clone().add(new THREE.Vector3(0, model.markerHeight, 0)), selectedOnly: isCar, labelOffset: model.labelOffset ?? (isCar ? 32 : 0) })
+    markers.push({ id, position: new THREE.Vector3(site.x, base + model.markerHeight * scale, site.z), selectedOnly: isCar, labelOffset: model.labelOffset ?? (isCar ? 32 : 0) })
     focusWidths[id] = model.focusWidth ?? (isCar ? 4 : 8)
-    locations[id] = { x: site.x, y: base, z: site.z, angle: site.angle || 0, footprint: model.footprint }
+    locations[id] = { x: site.x, y: base, z: site.z, angle: site.angle || 0, footprint }
+    if (model.occluder) occluders.push(model.occluder)
+    if (model.hit) {
+      model.hit.userData.projectId = id
+      pickables.push(model.hit)
+      continue
+    }
     const bounds = new THREE.Box3().setFromObject(model.group)
     const size = bounds.getSize(new THREE.Vector3()), centre = bounds.getCenter(new THREE.Vector3())
     // A modest invisible hit target helps select the real-sized car; it adds no paving.
@@ -50,7 +59,7 @@ export function createJarryLandmarks(sites) {
   let disposed = false
   const textures = new Set([...materials].map(material => material.map).filter(Boolean))
   return {
-    group, markers, targets, pickables, focusWidths,
+    group, markers, targets, pickables, occluders, focusWidths,
     counts: { places: Object.keys(sites).length, meshes, triangles, geometries: geometries.size, materials: materials.size, locations },
     dispose() {
       if (disposed) return

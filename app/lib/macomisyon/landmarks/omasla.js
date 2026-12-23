@@ -68,5 +68,5 @@ export function createOmaslaLandmark({ width = 1.8, depth = 2.2, height = .65 } 
     const flag = add(geometry, color, x, floor + poleY - Math.sin((i + 1) * Math.PI / 8) * .035, poleZ)
     flag.material = materials.get(key)
   }
-  return { group, footprint: { width, depth }, markerHeight: floor + Math.max(height + .045, poleY) + .25 }
+  return { group, footprint: { width, depth }, markerHeight: floor + Math.max(height + .045, poleY) + .1, focusWidth: 9.5, focusHeight: .15 }
 }
