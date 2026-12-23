@@ -29,11 +29,11 @@ const sharedLinks = computed(() => props.links.map(entry => {
         <header class="bio-profile">
           <h1>Macojaune</h1>
           <p class="bio-handle">@macojaune</p>
-          <p class="bio-intro">Les liens que je partage, au même endroit.</p>
         </header>
 
         <section class="shared-links" aria-label="Les liens que je partage">
-          <BioLinkCard v-for="(entry, index) in sharedLinks" :key="entry.url || index" :entry="entry" :layout="index === 0 ? 'featured' : 'row'" :position="index + 1" />
+          <MacomisyonPreview compact />
+          <BioLinkCard v-for="(entry, index) in sharedLinks" :key="entry.url || index" :entry="entry" layout="row" :position="index + 2" />
         </section>
 
         <nav class="bio-socials" aria-label="Mes réseaux sociaux"><a v-for="social in socialLinks" :key="social.href" :href="social.href" target="_blank" rel="noopener noreferrer" data-umami-event="LinkHubClick" data-umami-section="social_links" :data-umami-label="social.label" data-umami-surface="link_page">{{ social.label }}</a></nav>
@@ -66,7 +66,6 @@ const sharedLinks = computed(() => props.links.map(entry => {
 .bio-profile { text-align: center; padding: 0 0 28px; }
 .bio-profile h1 { font-family: 'Tanker',sans-serif; font-size: 42px; line-height: 1; text-transform: uppercase; }
 .bio-handle { font-size: 12px; margin-top: 8px !important; color: var(--muted-ink) !important; }
-.bio-intro { font-size: 14px; margin-top: 12px !important; line-height: 1.6 !important; }
 .shared-links { display: flex; flex-direction: column; gap: 16px; }
 .bio-socials { display: flex; justify-content: center; gap: 10px; padding: 20px 0 32px; }
 .bio-socials a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 10px 20px; font-size: 13px; border: 1px solid var(--rule); border-radius: 0; transition: background-color 200ms; }
@@ -91,16 +90,12 @@ const sharedLinks = computed(() => props.links.map(entry => {
 .bio-footer { border-top: 1px solid var(--rule); display: flex; justify-content: center; flex-wrap: wrap; gap: 12px 24px; padding: 24px 0 0; margin-top: 24px; }
 .bio-footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 11px; color: var(--muted-ink); text-decoration: underline; text-underline-offset: 4px; }
 .bio-page .bio-profile h1,.bio-page .bio-more :is(h2,h3,h4) { color: #fbbf24; }
-.bio-page :deep(.bio-link-featured) { border: 1px solid var(--rule); }
-.bio-page :deep(.bio-link-featured:hover) { border-color: rgb(255 255 255 / 32%); }
-.bio-page :deep(.bio-link-featured .link-title) { font-family: 'Tanker',sans-serif; font-size: 30px; font-weight: 400; letter-spacing: normal; text-transform: uppercase; color: #fbbf24; }
-.bio-page :deep(.bio-link-featured .link-action) { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
 .bio-page :deep(.bio-link-row .link-action) { color: #fde68a; }
 .bio-page :deep(.bio-link-row:hover) { border-color: rgb(255 255 255 / 32%); }
 .bio-page .bio-socials a { border-radius: 0; color: #fde68a; }
 .bio-page .gallery-link :deep(img) { border-radius: 0; }
 .bio-page :is(.text-action,.gallery-action,.bio-footer a) { color: #fde68a; }
 .bio-page ::selection { color: #000000; background: #fbbf24; }
-@media (max-width: 600px) { .bio-page { padding: 24px 16px 20px; } .bio-profile { padding-bottom: 24px; } .bio-profile h1 { font-size: 36px; } .bio-intro { font-size: 12px; } .bio-socials { padding: 16px 0 24px; } .bio-more { padding-top: 24px; } .section-heading { gap: 8px; } .section-heading h3 { font-size: 15px; } .gallery-grid { gap: 16px 12px; } .bio-more > section { margin-top: 24px; } }
+@media (max-width: 600px) { .bio-page { padding: 24px 16px 20px; } .bio-profile { padding-bottom: 24px; } .bio-profile h1 { font-size: 36px; } .bio-socials { padding: 16px 0 24px; } .bio-more { padding-top: 24px; } .section-heading { gap: 8px; } .section-heading h3 { font-size: 15px; } .gallery-grid { gap: 16px 12px; } .bio-more > section { margin-top: 24px; } }
 @media (prefers-reduced-motion: reduce) { .bio-page * { transition: none !important; } }
 </style>
