@@ -38,8 +38,15 @@ export const places = [
 ]
 
 // Both views use the same clues, including the effects of completed missions.
-export function describePlaces({ houseReady, depotRepaired, bankUnlocked }) {
+export function describePlaces({ houseReady, depotRepaired, bankUnlocked, studioOpen }) {
   return places.map(place => {
+    // Closed, this place has no interior at all, even for a direct link.
+    if (place.id === 'shootareas' && studioOpen) {
+      return {
+        ...place, available: true, interior: 'studio', enterLabel: 'Entrer au studio',
+        description: 'Une terrasse face à la mer. Derrière les vitres, un flash vient de partir et quelqu’un n’a pas du tout aimé. La porte est ouverte.',
+      }
+    }
     if (place.id === 'scolo' && houseReady) {
       return { ...place, description: 'Tous les cartons sont fermés. Un panneau « À louer » est planté dans la cour et le camion attend.' }
     }
@@ -63,8 +70,8 @@ export function placeStatus(place) {
 export const journalPath = '/macomisyon/sans-carte'
 
 // Only known interiors can be addressed. Keep their project names out of the URLs.
-export function journalUrl(interior) {
-  if (!interior || !places.some(place => place.interior === interior)) return journalPath
+export function journalUrl(interior, list = places) {
+  if (!interior || !list.some(place => place.interior === interior)) return journalPath
   return journalPath + '?lieu=' + (interior === 'scolo' ? 'maison' : interior)
 }
 

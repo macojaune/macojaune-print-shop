@@ -36,6 +36,10 @@ export default defineNuxtConfig({
     scoloOrigin: '',
     // ISO instant from which Scolo weapon uses count for the house (NUXT_SCOLO_CAMPAIGN_START).
     scoloCampaignStart: '',
+    // Opens the house on the water (NUXT_STUDIO_OPEN=true). Closed everywhere by default.
+    studioOpen: false,
+    // Source of its public spots (NUXT_SHOOTAREAS_ORIGIN).
+    shootareasOrigin: 'https://shootareas.marvinl.com',
     stripe: {
       key: stripeSecretKey,
       webhookSecret: stripeWebhookSecret,
