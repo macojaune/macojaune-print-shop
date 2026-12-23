@@ -175,8 +175,7 @@ onBeforeUnmount(() => {
     <div ref="viewport" class="depot-viewport">
       <canvas ref="canvas" class="depot-canvas" role="img" aria-label="Dépôt QuiLivreOù en 3D. Déplace la vue ou choisis une Komisyon dans l’inventaire." />
       <div ref="labels" class="depot-labels" :hidden="error" />
-      <div v-if="loading" class="depot-fallback"><p>Ouverture du dépôt…</p></div>
-      <div v-else-if="error" class="depot-fallback">
+      <div v-if="error" class="depot-fallback">
         <span class="depot-fallback-mark" aria-hidden="true">Q</span>
         <h2>Le dépôt reste ouvert.</h2>
         <p>La vue 3D est indisponible sur cet appareil. Tu peux découvrir le projet et suivre toutes les Komisyon ci-dessous.</p>
