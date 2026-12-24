@@ -87,9 +87,9 @@ onMounted(() => {
 <template>
   <main class="journal">
     <header class="mast">
-      <a :href="door ? journalPath + '#' + door.icon : '/'"><GameIcon name="back" :size="16" />{{ door ? 'Les lieux' : 'Retour au site' }}</a>
+      <a :href="door ? journalPath + '#' + door.icon : '/'" @click.exact="measure.leavePage('list')"><GameIcon name="back" :size="16" />{{ door ? 'Les lieux' : 'Retour au site' }}</a>
       <span>Maco’misyon<b>.</b></span>
-      <a href="/macomisyon"><GameIcon name="map" />Carte 3D</a>
+      <a href="/macomisyon" @click.exact="measure.leavePage('world')"><GameIcon name="map" />Carte 3D</a>
     </header>
 
     <article v-if="door" class="book inside">
@@ -113,7 +113,7 @@ onMounted(() => {
           </div>
           <MacomisyonJournalBank v-if="door.available" :state="bank.state" :demo="bank.simulated" />
         </template>
-        <a class="return" :href="journalPath + '#' + door.icon"><GameIcon name="back" />Retour aux lieux</a>
+        <a class="return" :href="journalPath + '#' + door.icon" @click.exact="measure.leavePage('list')"><GameIcon name="back" />Retour aux lieux</a>
       </div>
     </article>
 

@@ -5,10 +5,12 @@ const key = Symbol('macomisyon-tracking')
 export function provideMacomisyonTracking(view, simulated) {
   const { trackUmami } = useUmamiTracking()
   const tracking = createMacomisyonTracking({ view, simulated, send: trackUmami })
-  provide(key, tracking)
   const visibility = () => tracking.visible(!document.hidden)
   let previous
-  const hide = () => { previous = tracking.leave() }
+  // Native journal links replace the whole document. Send on activation
+  // while the request can still start, keeping pagehide as a fallback.
+  const leavePage = reason => { previous = tracking.leave(reason) ?? previous }
+  const hide = () => leavePage('page')
   const restore = event => {
     if (event.persisted && previous) tracking.enter(previous, 'history', !document.hidden)
   }
@@ -23,7 +25,8 @@ export function provideMacomisyonTracking(view, simulated) {
     window.removeEventListener('pageshow', restore)
     tracking.leave()
   })
-  return tracking
+  provide(key, tracking)
+  return { ...tracking, leavePage }
 }
 
 export function useMacomisyonTracking() {

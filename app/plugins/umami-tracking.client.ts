@@ -57,19 +57,20 @@ const createDatasetPayload = (element: HTMLElement) => {
 
 const mapPath = '/macomisyon'
 const journalPath = mapPath + '/sans-carte'
+const pagePath = (path: string) => path === mapPath + '/' || path === journalPath + '/' ? path.slice(0, -1) : path
 
 function referrerUrl(value: string) {
   if (!value) return ''
   try {
     const url = new URL(value)
-    return url.origin === location.origin ? url.origin + url.pathname : url.origin
+    return url.origin === location.origin ? url.origin + pagePath(url.pathname) : url.origin
   } catch { return '' }
 }
 
 export default defineNuxtPlugin(() => {
   // Umami's automatic listener would count both our data attributes and
   // history changes for ?lieu=. Own both streams here, across all layouts.
-  let path = location.pathname
+  let path = pagePath(location.pathname)
   let referrer = referrerUrl(document.referrer)
   const pending: Array<() => void> = []
   function send(name?: string, data?: UmamiPayload) {
@@ -101,9 +102,9 @@ export default defineNuxtPlugin(() => {
   const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
   if (path !== journalPath || referrer !== location.origin + journalPath || navigation?.type === 'reload') send()
   const removeHook = useRouter().afterEach((to, _from, failure) => {
-    if (failure || to.path === path) return
+    if (failure || pagePath(to.path) === path) return
     referrer = location.origin + path
-    path = to.path
+    path = pagePath(to.path)
     send()
   })
 

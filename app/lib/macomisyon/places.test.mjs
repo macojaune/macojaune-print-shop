@@ -825,3 +825,22 @@ test('direct record shop links wait for the door, even when it fails', async t =
     })
   }
 })
+
+test('one map load, explicit selection sources and an actual ready interior before return', async t => {
+  const h = await mountPage(t)
+  h.callbacks.onReady()
+  await h.mapSelect('maggma-studio')
+  await h.click(h.byClass('enter-depot')[0])
+  await h.select('La maison aux cartons')
+  await h.click(h.byClass('enter-depot')[0])
+  assert.equal(h.events.filter(e => e.name === 'mm_enter').length, 0)
+  const room = h.all(node => node.props['data-interior'] === 'scolo')[0]
+  room.props.onReady()
+  await Vue.nextTick()
+  room.props.onReady()
+  await h.click(h.byClass('world-back')[0])
+  assert.deepEqual(h.events.map(e => [e.name, e.source ?? e.reason ?? e.project]), [
+    ['mm_map_ready', undefined], ['mm_place', 'map'], ['mm_project', 'maggma-studio'],
+    ['mm_place', 'list'], ['mm_enter', 'card'], ['mm_leave', 'world'],
+  ])
+})

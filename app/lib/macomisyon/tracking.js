@@ -47,7 +47,7 @@ export function createMacomisyonTracking({ view, send, simulated, now = () => pe
     room.start = show ? now() : null
   }
   function leave(reason = 'page') {
-    if (!room) return
+    if (!room || !['world', 'list', 'journal', 'switch', 'page'].includes(reason)) return
     const id = room.id
     visible(false)
     track('leave', { reason, duration: timeBucket(room.elapsed) })
@@ -81,7 +81,9 @@ export function createMacomisyonTracking({ view, send, simulated, now = () => pe
     cardLink: place => projectLink(place.externalUrl, 'card', undefined, place.id),
     guideClosed: () => track('guide_close'),
     feedback: () => track('feedback'),
-    journal: source => track('journal', { source }),
+    journal: source => {
+      if (source === 'link' || source === 'fallback') track('journal', { source })
+    },
     mapReady: ms => track('map_ready', { load: loadBucket(ms) }, null),
     mapError: (ms, place) => track('map_error', { load: loadBucket(ms) }, knownPlaces.has(place) ? place : null),
   }
