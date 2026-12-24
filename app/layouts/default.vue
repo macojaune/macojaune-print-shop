@@ -12,15 +12,6 @@
 
 <script setup>
 import { onMounted } from "vue";
-useHead({
-    script: [
-        {
-            src: "https://analytics.macojaune.com/script.js",
-            "data-website-id": "0b0e019d-fed5-4e0d-aa0b-01c8811b7a53",
-            defer: true,
-        },
-    ],
-});
 onMounted(() => {
     if (document.querySelector('script[src="https://static.axept.io/sdk.js"]')) return;
     window.axeptioSettings = {

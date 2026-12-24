@@ -3,7 +3,7 @@ type UmamiPayload = Record<string, string | number | boolean | null | undefined>
 declare global {
   interface Window {
     umami?: {
-      track?: (event: string, payload?: UmamiPayload) => void
+      track?: (build: (defaults: object) => object) => Promise<void> | void
     }
   }
 }
@@ -55,14 +55,59 @@ const createDatasetPayload = (element: HTMLElement) => {
   return payload
 }
 
-export default defineNuxtPlugin(() => {
-  const trackUmami = (event: string, payload: UmamiPayload = {}) => {
-    if (!import.meta.client || !window.umami?.track) {
-      return
-    }
+const mapPath = '/macomisyon'
+const journalPath = mapPath + '/sans-carte'
 
-    window.umami.track(event, sanitizePayload(payload))
+function referrerUrl(value: string) {
+  if (!value) return ''
+  try {
+    const url = new URL(value)
+    return url.origin === location.origin ? url.origin + url.pathname : url.origin
+  } catch { return '' }
+}
+
+export default defineNuxtPlugin(() => {
+  // Umami's automatic listener would count both our data attributes and
+  // history changes for ?lieu=. Own both streams here, across all layouts.
+  let path = location.pathname
+  let referrer = referrerUrl(document.referrer)
+  const pending: Array<() => void> = []
+  function send(name?: string, data?: UmamiPayload) {
+    // An interior can unmount just after the router changed the site URL.
+    const current = name?.startsWith('mm_') ? (data?.view === 'journal' ? journalPath : mapPath) : path
+    const macomisyon = current === mapPath || current === journalPath
+    const page = {
+      url: macomisyon ? location.origin + current : location.href,
+      title: macomisyon ? (current === mapPath ? 'Maco’misyon' : 'Maco’misyon sans carte') : document.title,
+      referrer,
+    }
+    const deliver = () => {
+      try {
+        const result = window.umami?.track?.(defaults => ({
+          ...defaults, ...page, ...(name ? { name, data } : {}),
+        }))
+        result?.catch(() => {})
+      } catch { /* A blocked tracker must never affect navigation. */ }
+    }
+    if (window.umami?.track) deliver()
+    else if (pending.length < 32) pending.push(deliver)
   }
+  const script = document.querySelector('script[data-website-id]')
+  script?.addEventListener('load', () => pending.splice(0).forEach(deliver => deliver()), { once: true })
+  script?.addEventListener('error', () => { pending.length = 0 }, { once: true })
+
+  // The journal uses ordinary links for no-JS access. A new document for
+  // another door on that same page is still a single page view.
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  if (path !== journalPath || referrer !== location.origin + journalPath || navigation?.type === 'reload') send()
+  const removeHook = useRouter().afterEach((to, _from, failure) => {
+    if (failure || to.path === path) return
+    referrer = location.origin + path
+    path = to.path
+    send()
+  })
+
+  const trackUmami = (event: string, payload: UmamiPayload = {}) => send(event, sanitizePayload(payload))
 
   if (import.meta.client) {
     const onClick = (event: MouseEvent) => {
@@ -97,6 +142,7 @@ export default defineNuxtPlugin(() => {
 
     if (import.meta.hot) {
       import.meta.hot.dispose(() => {
+        removeHook()
         document.removeEventListener('click', onClick, true)
       })
     }
