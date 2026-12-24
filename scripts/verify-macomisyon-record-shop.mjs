@@ -147,6 +147,16 @@ async function checkRoom(feed, width, height) {
     await page.keyboard.press('Escape')
     await page.locator('.depot-project-button:focus').waitFor()
   }
+  if (width === 390 && feed.releases.length) {
+    await page.setViewportSize({ width: height, height: width })
+    await capture(page, 'paysage-' + height)
+    for (const selector of ['#shop-newsletter', '.record-action']) {
+      const button = await page.locator(selector).boundingBox()
+      const room = await page.locator('.record-shop').boundingBox()
+      assert.ok(button.y + button.height <= room.y + room.height, 'Landscape actions are in view')
+    }
+    await page.setViewportSize({ width, height })
+  }
   await page.locator('.world-back').click()
   await page.locator('.enter-depot:focus').waitFor()
   assert.equal(await page.locator('.shop-scene canvas').count(), 0)
