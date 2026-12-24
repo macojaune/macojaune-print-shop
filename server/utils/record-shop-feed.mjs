@@ -6,11 +6,13 @@ const site = 'https://stayconnect.marvinl.com'
 const sources = [site, 'https://dev-stayconnect.marvinl.com']
 const project = {
   title: 'StayConnect',
-  description: 'StayConnect recense les sorties musicales des Antilles et de Guyane. Inscris-toi pour les recevoir par mail.',
+  description: 'Retrouve les sorties musicales des Antilles et de Guyane. Inscris-toi pour les recevoir par mail.',
+  next: 'Si on y arrive, on prépare les comptes.',
+  reached: 'Prochaine étape, la création de compte.',
   action: 'Je m’inscris à la newsletter',
 }
 const stages = [
-  { id: 'newsletter', title: 'Newsletter', goal: 25, description: 'On compte les nouvelles inscriptions depuis l’ouverture du disquaire.' },
+  { id: 'newsletter', title: 'Newsletter', goal: 25, description: 'Chaque inscription depuis l’ouverture du disquaire allume un peu plus l’enseigne.' },
   { id: 'account', title: 'Création de compte', description: 'Si on atteint l’objectif, tu pourras bientôt créer ton compte.' },
   { id: 'community', title: 'Le coin des passionnés', description: 'Ensuite, tu pourras laisser des commentaires, donner ton avis et créer tes playlists.' },
 ]

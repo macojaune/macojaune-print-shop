@@ -138,7 +138,7 @@ function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
 }
 
 async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => ({ active: false }), {
-  readBank = () => ({ active: false, status: 'disabled', curiosity: null }), readStudio = () => ({ open: false }), devTools = true, query = {},
+  readBank = () => ({ active: false, status: 'disabled', curiosity: null }), readStudio = () => ({ open: false }), readDoor = () => ({ open: false }), devTools = true, query = {},
 } = {}) {
   const h = harness(savedStorage)
   const route = Vue.reactive({ query })
@@ -183,6 +183,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     useRuntimeConfig: () => ({ public: { macomisyonDevTools: devTools } }),
     $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot()
       : path === '/api/macomisyon/bank' ? readBank()
+      : path === '/api/macomisyon/record-shop?door=1' ? readDoor()
       : path === '/api/macomisyon/studio' ? readStudio() : { games: [] },
     useRouter: () => ({ push: navigate, replace: navigate }),
   })
@@ -196,6 +197,10 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     props: ['state', 'paused'],
     emits: ['contribute'],
     render() { return Vue.h('section', { 'data-interior': 'scolo' }) },
+  })
+  app.component('LazyMacomisyonRecordShopHouse', {
+    mounted() { this.$emit('ready') },
+    render() { return Vue.h('section', { 'data-interior': 'disquaire' }) },
   })
   app.component('LazyMacomisyonStudioHouse', {
     props: ['project', 'stages', 'spots', 'simulated'],
@@ -789,6 +794,36 @@ test('the journal only accepts known interiors and names the two external projec
   assert.match(journalPlace(updated, 'depot-q').description, /camionnette/)
   assert.equal(journalPlace(updated, 'bank').available, true)
   assert.equal(journalPlace(places, 'bank').available, false)
+})
+
+test('the record shop only opens with a confirmed door and restores the map on exit', async t => {
+  const h = await mountPage(t, undefined, undefined, undefined, { readDoor: () => ({ open: true }) })
+  await h.select('Le disquaire')
+  h.assertDetail('disquaire')
+  assert.doesNotMatch(h.text(h.root), /stayconnect/i)
+  assert.ok(h.marker('disquaire').props.class.includes('is-open'))
+  await h.click(h.byClass('enter-depot')[0])
+  assert.equal(h.route.query.lieu, 'disquaire')
+  assert.equal(h.byClass('journal-link')[0].props.href, '/macomisyon/sans-carte?lieu=disquaire')
+  assert.deepEqual(h.events.filter(e => e.place === 'disquaire').map(e => e.name), ['mm_place', 'mm_enter'])
+  await h.click(h.byClass('world-back')[0])
+  assert.equal(h.selected(), 'disquaire')
+  assert.equal(h.focused(), h.byClass('enter-depot')[0])
+})
+
+test('direct record shop links wait for the door, even when it fails', async t => {
+  for (const [name, readDoor] of [['open', () => ({ open: true })], ['closed', () => ({ open: false })], ['offline', () => { throw new Error('offline') }]]) {
+    await t.test(name, async t => {
+      const h = await mountPage(t, undefined, undefined, undefined, { query: { lieu: 'disquaire' }, readDoor })
+      const open = name === 'open'
+      assert.equal(h.all(node => node.props['data-interior'] === 'disquaire').length, open ? 1 : 0)
+      if (open) assert.equal(h.byClass('jarry-map').length, 0)
+      else {
+        assert.match(h.text(h.byClass('project-dock')[0]), /La boutique est fermée/)
+        assert.deepEqual(h.navigations, [{ path: '/macomisyon', query: {} }])
+      }
+    })
+  }
 })
 
 test('one map load, explicit selection sources and an actual ready interior before return', async t => {
