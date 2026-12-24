@@ -52,6 +52,27 @@ function labels(releases) {
   return map
 }
 
+// Read a single colour per thumbnail from the local sheet. No separate
+// images are decoded for the copies stacked behind the front jacket.
+function tintCopies(image, records, copies, covers) {
+  const sample = document.createElement('canvas')
+  sample.width = 6
+  sample.height = 4
+  const ctx = sample.getContext('2d')
+  ctx.drawImage(image, 0, 0, 6, 4)
+  const { data } = ctx.getImageData(0, 0, 6, 4)
+  for (const { index } of covers) {
+    const i = index * 4
+    if (!data[i + 3]) continue
+    const hue = new THREE.Color().setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, THREE.SRGBColorSpace)
+    const light = hue.clone().lerp(new THREE.Color(paper), .44)
+    for (let j = 0; j < copies; j++) {
+      if (j % 4 !== 0) records.setColorAt(index * copies + j, j % 2 ? hue : light)
+    }
+  }
+  records.instanceColor.needsUpdate = true
+}
+
 export function buildRacks(b, scene, shop, wall, invalidate) {
   const group = new THREE.Group()
   scene.add(group)
@@ -104,6 +125,7 @@ export function buildRacks(b, scene, shop, wall, invalidate) {
     const squares = printSheet(group, covers.concat(frames), map, 6, 4)
     squares.visible = false
     image.onload = () => {
+      tintCopies(image, records, copies, covers)
       atlas = map
       map.needsUpdate = true
       squares.visible = true

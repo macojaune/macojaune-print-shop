@@ -25,6 +25,7 @@ export function shopTour(scene, camera, room, sleeve) {
   scene.add(camera)
   sleeve.children.forEach((mesh, i) => {
     mesh.material.transparent = true
+    mesh.material.depthTest = false
     mesh.renderOrder = i + 2
   })
 
@@ -145,6 +146,9 @@ export function shopGestures(canvas, camera, room, actions) {
   }
   function down(event) {
     if (event.button || grab || !event.isPrimary) return
+    // A synthetic mousedown after touchend would blur the newly focused
+    // action or heading. Vertical scrolling remains native via touch-action.
+    event.preventDefault()
     canvas.setPointerCapture(event.pointerId)
     grab = { x: event.clientX, y: event.clientY, id: event.pointerId }
   }
