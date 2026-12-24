@@ -1,5 +1,7 @@
 <script setup>
 import GameIcon from './GameIcon.vue'
+
+const { projectLink } = useMacomisyonTracking()
 defineProps({ item: { type: Object, required: true } })
 </script>
 
@@ -15,11 +17,11 @@ defineProps({ item: { type: Object, required: true } })
         </li>
       </ol>
       <p v-else>{{ item.game?.top ? 'Aucun score à afficher.' : 'Classement indisponible.' }}</p>
-      <a v-if="item.game?.playUrl" class="depot-action" :href="item.game.playUrl" target="_blank" rel="noopener noreferrer">
+      <a v-if="item.game?.playUrl" class="depot-action" v-bind="projectLink(item.game.playUrl, 'play', item.id)" target="_blank" rel="noopener noreferrer">
         <GameIcon name="arcade" />{{ item.play }}<GameIcon name="external" :size="16" /><span class="sr-only"> (nouvel onglet)</span>
       </a>
       <p v-else>Accès direct au jeu indisponible.</p>
-      <a v-if="item.game?.rankingUrl" class="ranking" :href="item.game.rankingUrl" target="_blank" rel="noopener noreferrer">
+      <a v-if="item.game?.rankingUrl" class="ranking" v-bind="projectLink(item.game.rankingUrl, 'ranking', item.id)" target="_blank" rel="noopener noreferrer">
         Voir le classement<GameIcon name="external" :size="16" /><span class="sr-only"> {{ item.label }} (nouvel onglet)</span>
       </a>
     </template>

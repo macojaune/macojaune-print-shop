@@ -4,6 +4,7 @@ import GameIcon from './GameIcon.vue'
 import { admissionsFor, bankProject, bankSituation, bankSteps as steps, countForStep, statusForStep } from '../../lib/macomisyon/bank/interior.js'
 import { registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
+const { projectLink, interact } = useMacomisyonTracking()
 const props = defineProps({ paused: { type: Boolean, default: false }, state: { type: Object, required: true } })
 const emit = defineEmits(['unavailable', 'action', 'ready'])
 const surface = ref(null)
@@ -46,6 +47,7 @@ async function openPanel(name) {
   selectionRequest++
   previousFocus = document.activeElement
   panel.value = name
+  interact(name)
   await nextTick()
   if (alive) panelHeading.value?.focus({ preventScroll: true })
 }
@@ -67,6 +69,8 @@ async function choose(id) {
   if (world && !error.value && id !== 'project') await world.focusStation(id)
   if (!alive || request !== selectionRequest) return
   panel.value = id === 'project' ? 'project' : 'mission'
+  if (id === 'project') interact('project')
+  else interact('step', id)
   await nextTick()
   if (alive) panelHeading.value?.focus({ preventScroll: true })
 }
@@ -174,7 +178,11 @@ defineExpose({ getDebug: () => ({ ...world?.getDebug(), panel: panel.value, sele
           <template v-if="panel === 'project'">
             <h2 id="bank-panel-title" ref="panelHeading" tabindex="-1">{{ bankProject.title }}</h2><p class="depot-lead">{{ bankProject.lead }}</p><p>{{ bankProject.description }}</p>
             <div class="depot-project-story"><GameIcon name="tape" :size="50" /><p>{{ bankProject.story }}</p></div>
-            <button type="button" class="depot-action" @click="openPanel('inventory')">Voir les trois étapes<GameIcon name="arrow" /></button><p class="depot-note">{{ bankProject.note(state) }}</p>
+            <a class="depot-action" v-bind="projectLink(bankProject.url, 'project')" target="_blank" rel="noopener noreferrer">
+              {{ bankProject.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span>
+            </a>
+            <button type="button" class="depot-text-button" @click="openPanel('inventory')">Voir les trois étapes</button>
+            <p class="depot-note">{{ bankProject.note(state) }}</p>
           </template>
           <template v-else-if="panel === 'inventory'">
             <h2 id="bank-panel-title" ref="panelHeading" tabindex="-1">Organiser la diversion</h2><p>Choisis une étape pour la retrouver dans la banque et voir ce qui s’y accumule.</p>

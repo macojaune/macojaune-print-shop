@@ -78,7 +78,12 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (/hydration|mismatch/i.test(message.text())) errors.push(message.text()) })
-  page.on('request', req => { if (req.url().includes('analytics.macojaune.com')) errors.push('analytics from browser') })
+  // Block the public tracker locally. The private stats API must stay server-side.
+  await page.route('https://analytics.macojaune.com/**', route => route.fulfill({ status: 403 }))
+  page.on('request', req => {
+    if (new URL(req.url()).hostname === 'analytics.macojaune.com'
+      && (req.url() !== 'https://analytics.macojaune.com/script.js' || req.method() !== 'GET')) errors.push('unexpected browser request to Umami')
+  })
   page.setDefaultTimeout(15000)
   await page.addInitScript(() => {
     localStorage.setItem('macomisyon-guide-v1', 'seen')
@@ -89,6 +94,7 @@ try {
   await page.goto(map + '?lieu=bank')
   await page.locator('.bank-curiosity').filter({ hasText: '24 / 25' }).waitFor()
   assert.equal(await page.locator('.enter-depot').count(), 0)
+  assert.equal(await page.locator('a[href*="memebank.marvinl.com"]').count(), 0)
   await devAction(page, 'memebank:visit')
   await page.locator('.enter-depot').waitFor()
   assert.equal((await progress()).curiosity, 24)
@@ -101,6 +107,8 @@ try {
   await page.locator('.enter-depot').click()
   await page.locator('.meme-bank .world-label').first().waitFor()
   assert.match(await page.locator('main').innerText(), /memebank/i)
+  await page.locator('.meme-bank .depot-project-button').click()
+  assert.equal(await page.locator('.meme-bank .depot-panel a').getAttribute('href'), 'https://memebank.marvinl.com/?utm_source=macomisyon')
   await writeFile(stats, 'outage')
   await assert.rejects(cli('sync'), error => JSON.parse(error.stderr).statusCode === 503)
   assert.deepEqual(await progress(), { active: true, status: 'unavailable', curiosity: 25 })
@@ -108,6 +116,7 @@ try {
   await page.locator('.journal-project').waitFor()
   assert.match(await page.locator('main').innerText(), /25 \/ 25 visites · Actualisation indisponible/)
   assert.match(await page.locator('main').innerText(), /memebank/i)
+  assert.equal(await page.locator('.journal-project a.depot-action').getAttribute('href'), 'https://memebank.marvinl.com/?utm_source=macomisyon')
   assert.deepEqual(errors, [])
   console.log('PASS Umami simulé · sauvegarde ignorée, simulation Dev isolée, reprise, carte 3D ouverte à 25, panne et carnet ouvert')
 } finally {

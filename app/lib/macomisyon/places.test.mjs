@@ -4,6 +4,7 @@ import test from 'node:test'
 import { parse, compileScript } from '@vue/compiler-sfc'
 import * as Vue from 'vue'
 import ts from 'typescript'
+import { createMacomisyonTracking } from './tracking.js'
 import * as placesModule from './places.js'
 import * as depotModule from './depot/model.js'
 import * as bankModule from './bank/model.js'
@@ -84,7 +85,8 @@ function harness(savedStorage = new Map([['macomisyon-guide-v1', 'seen']])) {
   const storageWrites = []
   const globals = {
     ...Vue,
-    definePageMeta() {}, useSeoMeta() {},
+    definePageMeta() {}, useSeoMeta() {}, useHead() {},
+    useAssetUrls: () => ({ toSiteUrl: path => 'https://macojaune.com' + path }),
     document,
     localStorage: {
       getItem(key) { return savedStorage.get(key) ?? null },
@@ -140,6 +142,7 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
 } = {}) {
   const h = harness(savedStorage)
   const route = Vue.reactive({ query })
+  h.events = []
   const navigations = []
   const cameraCalls = []
   let view = { target: [124, 0, 81], zoom: 1.7 }
@@ -174,6 +177,9 @@ async function mountPage(t, beforeWorldStarts, savedStorage, readDepot = () => (
     '../../lib/macomisyon/dev-tools.js': devToolsModule,
   }, {
     useRoute: () => route,
+    provideMacomisyonTracking: (view, simulated) => createMacomisyonTracking({
+      view, simulated, send: (name, data) => h.events.push({ name, ...data }),
+    }),
     useRuntimeConfig: () => ({ public: { macomisyonDevTools: devTools } }),
     $fetch: async path => path === '/api/macomisyon/depot-q' ? readDepot()
       : path === '/api/macomisyon/bank' ? readBank()
@@ -496,7 +502,7 @@ test('Slop ou Pwòp opens a place detail from the marker, leaving navigation to 
   assert.equal(actions.length, 1)
   const [link] = actions
   assert.equal(link.tag, 'a')
-  assert.equal(link.props.href, 'https://slop.marvinl.com')
+  assert.equal(link.props.href, 'https://slop.marvinl.com/?utm_source=macomisyon')
   assert.equal(link.props.target, '_blank')
   assert.equal(link.props.rel, 'noopener noreferrer')
   assert.equal(link.props['aria-label'], 'Jouer à Slop ou Pwòp (nouvel onglet)')
@@ -527,7 +533,7 @@ test('discovery and external places stay usable without WebGL and do not enter m
   h.assertDetail('maggma-studio')
   const link = h.walk(dock()).find(node => node.tag === 'a')
   assert.equal(h.text(link), 'Visiter le site du studio')
-  assert.equal(link.props.href, 'https://maggma.studio/')
+  assert.equal(link.props.href, 'https://maggma.studio/?utm_source=macomisyon')
   assert.equal(link.props.target, '_blank')
   assert.equal(link.props.rel, 'noopener noreferrer')
   assert.equal(link.props['aria-label'], 'Visiter le site du studio (nouvel onglet)')
@@ -547,12 +553,12 @@ test('discovery and external places stay usable without WebGL and do not enter m
   await select('La cour du Mas')
   await select('MAGGMA Studio')
   assert.equal(cameraCalls.length, callsBeforeFailure)
-  assert.equal(h.walk(dock()).find(node => node.tag === 'a').props.href, 'https://maggma.studio/')
+  assert.equal(h.walk(dock()).find(node => node.tag === 'a').props.href, 'https://maggma.studio/?utm_source=macomisyon')
   const gameRow = await select('Slop ou Pwòp')
   assert.match(h.text(gameRow), /Jeu de vote à découvrir/)
   h.assertDetail('slop-ou-pwop')
   assert.equal(cameraCalls.length, callsBeforeFailure)
-  assert.equal(actions()[0].props.href, 'https://slop.marvinl.com')
+  assert.equal(actions()[0].props.href, 'https://slop.marvinl.com/?utm_source=macomisyon')
 
   await select('La banque')
   assert.match(h.text(dock()), new RegExp(`Curiosité · 0 / ${bankModule.BANK_GOALS.curiosity} visites`))
@@ -783,4 +789,23 @@ test('the journal only accepts known interiors and names the two external projec
   assert.match(journalPlace(updated, 'depot-q').description, /camionnette/)
   assert.equal(journalPlace(updated, 'bank').available, true)
   assert.equal(journalPlace(places, 'bank').available, false)
+})
+
+test('one map load, explicit selection sources and an actual ready interior before return', async t => {
+  const h = await mountPage(t)
+  h.callbacks.onReady()
+  await h.mapSelect('maggma-studio')
+  await h.click(h.byClass('enter-depot')[0])
+  await h.select('La maison aux cartons')
+  await h.click(h.byClass('enter-depot')[0])
+  assert.equal(h.events.filter(e => e.name === 'mm_enter').length, 0)
+  const room = h.all(node => node.props['data-interior'] === 'scolo')[0]
+  room.props.onReady()
+  await Vue.nextTick()
+  room.props.onReady()
+  await h.click(h.byClass('world-back')[0])
+  assert.deepEqual(h.events.map(e => [e.name, e.source ?? e.reason ?? e.project]), [
+    ['mm_map_ready', undefined], ['mm_place', 'map'], ['mm_project', 'maggma-studio'],
+    ['mm_place', 'list'], ['mm_enter', 'card'], ['mm_leave', 'world'],
+  ])
 })

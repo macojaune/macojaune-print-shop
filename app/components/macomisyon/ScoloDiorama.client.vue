@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
 
+const { interact } = useMacomisyonTracking()
 const props = defineProps({
   games: { type: Array, required: true },
   completed: { type: Array, default: () => [] },
@@ -19,6 +20,7 @@ const stations = computed(() => markers.value.flatMap(marker => {
 const burst = ref(null)
 let timer
 function squash(point) {
+  interact('squash')
   clearTimeout(timer)
   burst.value = { ...point, time: performance.now() }
   timer = setTimeout(() => { burst.value = null }, 600)

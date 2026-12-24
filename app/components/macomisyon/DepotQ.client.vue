@@ -6,6 +6,7 @@ import { createWorld } from '~/lib/macomisyon/depot/world.js'
 import { registerDevSections } from '~/lib/macomisyon/dev-tools.js'
 
 const { quilivreouOrigin } = useRuntimeConfig().public
+const { projectLink, interact } = useMacomisyonTracking()
 const props = defineProps({
   paused: { type: Boolean, default: false },
   sharedState: { type: Object, default: null },
@@ -76,6 +77,7 @@ function notifyState(next, { animate = true, arrival = false } = {}) {
 async function openPanel(name) {
   previousFocus = document.activeElement
   panel.value = name
+  interact(name)
   await nextTick()
   panelHeading.value?.focus({ preventScroll: true })
 }
@@ -98,6 +100,8 @@ async function choose(id) {
   if (world && !error.value) await world.focusNode(id)
   if (!alive || request !== selectionRequest) return
   panel.value = id === 'project' ? 'project' : 'mission'
+  if (id === 'project') interact('project')
+  else interact('step', id)
   await nextTick()
   panelHeading.value?.focus({ preventScroll: true })
 }
@@ -216,7 +220,7 @@ onBeforeUnmount(() => {
             <p class="depot-lead">{{ depotProject.lead }}</p>
             <p>{{ depotProject.description }}</p>
             <div class="depot-project-story"><span aria-hidden="true">Q</span><p>{{ depotProject.story }}</p></div>
-            <a v-if="quilivreouOrigin" class="depot-action" :href="quilivreouOrigin" target="_blank" rel="noopener noreferrer">{{ depotProject.action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.arrow" /></svg></a>
+            <a v-if="quilivreouOrigin" class="depot-action" v-bind="projectLink(quilivreouOrigin, 'project')" target="_blank" rel="noopener noreferrer">{{ depotProject.action }}<svg viewBox="0 0 24 24" aria-hidden="true"><path :d="paths.arrow" /></svg></a>
             <button type="button" class="depot-text-button" @click="openPanel('inventory')">Voir les Komisyon du dépôt</button>
           </template>
 

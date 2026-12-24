@@ -5,7 +5,8 @@ import { mkdir } from 'node:fs/promises'
 
 const map = process.env.DEMO_URL || 'http://127.0.0.1:3000/macomisyon'
 const url = map + '/sans-carte'
-const depotOrigin = process.env.NUXT_PUBLIC_QUILIVREOU_ORIGIN || 'https://quilivreou.fr'
+const depotLink = new URL(process.env.NUXT_PUBLIC_QUILIVREOU_ORIGIN || 'https://quilivreou.fr')
+if (!depotLink.searchParams.has('utm_source')) depotLink.searchParams.set('utm_source', 'macomisyon')
 const output = process.env.JOURNAL_REVIEW_DIR || '.impeccable/review/journal'
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -56,11 +57,11 @@ try {
     await page.waitForURL(url)
     assert.equal(await page.locator('.leaf li').count(), 9)
     assert.doesNotMatch(await page.locator('main').innerHTML(), /memebank|quilivreou|scolo|shootareas|omasla|kokolo|zikak/i)
-    assert.equal(await page.locator('#volcano a').getAttribute('href'), 'https://maggma.studio/')
+    assert.equal(await page.locator('#volcano a').getAttribute('href'), 'https://maggma.studio/?utm_source=macomisyon')
     assert.equal(await page.locator('#billboard h3').innerText(), 'Slop ou Pwòp')
     assert.match(await page.locator('#billboard p').innerText(), /l’IA.*Pwòp.*Slop/)
     const game = page.locator('#billboard a')
-    assert.equal(await game.getAttribute('href'), 'https://slop.marvinl.com')
+    assert.equal(await game.getAttribute('href'), 'https://slop.marvinl.com/?utm_source=macomisyon')
     assert.equal(await game.getAttribute('target'), '_blank')
     assert.match(await game.getAttribute('rel'), /noopener/)
     await check(page, width + '-lieux')
@@ -69,7 +70,7 @@ try {
     await tabTo(page, 'a[href$="lieu=depot-q"]')
     await page.keyboard.press('Enter')
     await page.waitForURL(url + '?lieu=depot-q')
-    assert.equal(await page.locator('.journal-project a.depot-action').getAttribute('href'), depotOrigin)
+    assert.equal(await page.locator('.journal-project a.depot-action').getAttribute('href'), depotLink.href)
     await tabTo(page, 'summary')
     await page.keyboard.press('Space')
     await page.locator('details[open] p').first().waitFor()
@@ -105,6 +106,7 @@ try {
       assert.doesNotMatch(await page.content(), /Voir le hall simulé/i)
       if (unlocked) {
         assert.match(await page.locator('.journal-project').innerText(), /memebank/i)
+        assert.equal(await page.locator('.journal-project a.depot-action').getAttribute('href'), 'https://memebank.marvinl.com/?utm_source=macomisyon')
       } else {
         assert.doesNotMatch(await page.content(), /memebank/i)
         assert.match(await page.locator('main').innerText(), /rideau fermé/)
@@ -162,7 +164,7 @@ try {
     await inside.locator('.enter-depot').click()
     await inside.waitForURL(url + '?lieu=' + slug)
     await inside.locator('.journal-project').waitFor()
-    if (slug === 'depot-q') assert.equal(await inside.locator('.journal-project a.depot-action').getAttribute('href'), depotOrigin)
+    if (slug === 'depot-q') assert.equal(await inside.locator('.journal-project a.depot-action').getAttribute('href'), depotLink.href)
     if (slug === 'bank') assert.equal(await inside.locator('.meter b').first().innerText(), bank.active ? '0 / 8' : '32 / 8')
     console.log('PASS panne WebGL intérieure', name)
   }
@@ -215,7 +217,7 @@ try {
       const feed = await phone.request.get(new URL('/api/macomisyon/depot-q', map).href)
       assert.equal(/compteurs simulés/.test(await room.locator('.depot-status').innerText()), !(await feed.json()).active)
       await room.locator('.depot-project-button').tap()
-      assert.equal(await room.locator('a.depot-action').getAttribute('href'), depotOrigin)
+      assert.equal(await room.locator('a.depot-action').getAttribute('href'), depotLink.href)
       await room.locator('.depot-panel-bar button').tap()
       await room.locator('.depot-panel').waitFor({ state: 'detached' })
     }
