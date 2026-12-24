@@ -12,20 +12,23 @@ const route = useRoute()
 const lieu = computed(() => route.query.lieu)
 const devTools = import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)
 // Each source can fail independently. Only the index needs them all.
-const interior = lieu.value === 'studio' ? 'studio' : journalPlace(places, lieu.value)?.interior
+const interior = ['studio', 'disquaire'].includes(lieu.value) ? lieu.value : journalPlace(places, lieu.value)?.interior
 const { data } = await useAsyncData('journal-' + (interior || 'lieux'), async () => {
   const options = { timeout: 8000, retry: 0 }
-  const [depot, house, bank, studio] = await Promise.all([
+  const [depot, house, bank, shop, studio] = await Promise.all([
     interior && interior !== 'depot-q' ? null : $fetch('/api/macomisyon/depot-q', options).catch(() => null),
     interior && interior !== 'scolo' ? null : $fetch('/api/macomisyon/house', options)
       .then(feed => ({ feed, days: daysWithoutScolo(feed.lastEncounterAt) }))
       .catch(() => null),
     interior && interior !== 'bank' ? null : $fetch('/api/macomisyon/bank', options).catch(() => null),
+    interior && interior !== 'disquaire' ? null : $fetch('/api/macomisyon/record-shop', {
+      ...options, query: interior ? undefined : { door: 1 },
+    }).catch(() => null),
     // The index only learns whether the door is open. The project stays inside.
     interior && interior !== 'studio' ? null : $fetch('/api/macomisyon/studio', options)
       .then(feed => interior || !feed.open ? feed : { open: true }).catch(() => null),
   ])
-  return { depot, house, bank, studio }
+  return { depot, house, bank, studio, shop }
 })
 const demoDepot = ref(initialState())
 const depot = computed(() => data.value.depot?.active === false ? demoDepot.value
@@ -37,6 +40,7 @@ const world = computed(() => describePlaces({
   depotRepaired: depot.value?.repaired,
   houseReady: scoloState(data.value.house?.feed).ready,
   studioOpen: data.value.studio?.open === true,
+  recordShopOpen: data.value.shop?.open === true,
 }))
 const door = computed(() => journalPlace(world.value, lieu.value))
 const measure = provideMacomisyonTracking('journal', id =>
@@ -100,6 +104,7 @@ onMounted(() => {
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
         <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :feed="data.house?.feed" :days="data.house?.days" />
+        <MacomisyonJournalRecordShop v-else-if="door.interior === 'disquaire' && data.shop.project" :shop="data.shop" />
         <MacomisyonJournalStudio v-else-if="door.interior === 'studio' && data.studio.project" :project="data.studio.project" :stages="studioStages(data.studio.stages, data.studio.counts)" :photos="data.studio.photos.slice(0, 6)" />
         <template v-else-if="door.interior === 'bank'">
           <div class="curiosity">
