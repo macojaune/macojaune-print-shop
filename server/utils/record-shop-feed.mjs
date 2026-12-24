@@ -1,12 +1,16 @@
+import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 
 // Only the inside of the shop reveals the project. Keep the newsletter on
 // the same environment as the catalogue.
 const site = 'https://stayconnect.marvinl.com'
 const sources = [site, 'https://dev-stayconnect.marvinl.com']
+const sourceFor = value => sources.find(source => value === source || value === source + '/')
+const columns = 6, rows = 4, size = 96
 const project = {
   title: 'StayConnect',
   description: 'Retrouve les sorties musicales des Antilles et de Guyane. Inscris-toi pour les recevoir par mail.',
+  welcome: 'Bienvenue ! Tu veux recevoir les nouveautés des Antilles et de Guyane par mail ?',
   next: 'Si on y arrive, on prépare les comptes.',
   reached: 'Prochaine étape, la création de compte.',
   action: 'Je m’inscris à la newsletter',
@@ -72,6 +76,28 @@ async function thumbnail(request, url) {
     .webp({ quality: 80 }).toBuffer()
 }
 
+// Workers share the index iterator. A bad or absent cover leaves its own
+// transparent square so the following records never shift to another bin.
+async function renderAtlas(releases, cover) {
+  const queue = releases.entries(), tiles = []
+  async function fill() {
+    for (const [index, item] of queue) {
+      if (!item.cover) continue
+      try {
+        const image = await cover(item.id)
+        const input = await sharp(image).resize(size, size).raw().toBuffer()
+        tiles.push({
+          input, raw: { width: size, height: size, channels: 3 },
+          left: (index % columns) * size, top: Math.floor(index / columns) * size,
+        })
+      } catch { /* Leave this tile transparent. */ }
+    }
+  }
+  await Promise.all(Array.from({ length: columns }, fill))
+  const create = { width: size * columns, height: size * rows, channels: 4, background: 'transparent' }
+  return sharp({ create }).composite(tiles).webp({ quality: 84 }).toBuffer()
+}
+
 function shop(data, origin, request) {
   const releases = new Map(), covers = new Map()
   for (const item of data.releases) {
@@ -84,12 +110,15 @@ function shop(data, origin, request) {
     if (typeof image === 'string' && /^https:\/\/i\.scdn\.co\/image\/[a-f0-9]{40}$/.test(image)) covers.set(id, { image })
     const cover = covers.has(id) ? '/api/macomisyon/record-shop/cover/' + id : null
     releases.set(id, { id, title, artist, date, url, cover })
-    if (releases.size === 24) break
+    if (releases.size === columns * rows) break
   }
+  const cells = [...releases.keys()].map(id => [id, covers.get(id)?.image])
+  const version = covers.size ? createHash('sha256').update(JSON.stringify(cells)).digest('hex') : null
   const feed = {
     open: true, project: { ...project, url: origin + '/?utm_source=macomisyon#newsletter-section' }, stages,
     newsletter: { count: count(data.newsletter?.count), since: instant(data.newsletter?.since) },
     releases: [...releases.values()],
+    atlas: version ? '/api/macomisyon/record-shop/atlas/' + version : null,
     totals: { releases: count(data.totals?.releases), artists: count(data.totals?.artists) },
     updatedAt: instant(data.updatedAt),
   }
@@ -103,15 +132,24 @@ function shop(data, origin, request) {
     })
     return entry.pending
   }
-  return { feed, cover }
+  let pending
+  function atlas(id) {
+    if (!version || id !== version) return null
+    pending ??= renderAtlas(feed.releases, cover).catch(error => {
+      pending = null
+      throw error
+    })
+    return pending
+  }
+  return { feed, cover, atlas }
 }
 
 // Share one read per origin. During a failure only the last real releases
 // survive (one hour at most). Never infer progress from missing data.
 export function createRecordShopReader({ request = fetch, now = Date.now } = {}) {
   const cache = new Map()
-  return async value => {
-    const origin = sources.find(source => value === source || value === source + '/')
+  const read = async value => {
+    const origin = sourceFor(value)
     if (!origin) return shop({ releases: [] }, site, request)
     const entry = cache.get(origin) ?? {}
     if (entry.pending) return entry.pending
@@ -129,8 +167,8 @@ export function createRecordShopReader({ request = fetch, now = Date.now } = {})
       .catch(() => {
         const empty = shop({ releases: [] }, origin, request)
         if (now() < entry.expires) {
-          const { feed, cover } = entry.current
-          entry.current = { feed: { ...empty.feed, releases: feed.releases, updatedAt: feed.updatedAt }, cover }
+          const { releases, atlas, updatedAt } = entry.current.feed
+          entry.current = { ...entry.current, feed: { ...empty.feed, releases, atlas, updatedAt } }
           entry.nextRead = Math.min(now() + 30_000, entry.expires)
         } else {
           entry.current = empty
@@ -141,6 +179,13 @@ export function createRecordShopReader({ request = fetch, now = Date.now } = {})
       .finally(() => { delete entry.pending })
     return entry.pending
   }
+  // Only serve a version that this server has already listed. A guessed or
+  // expired ID must never initiate a catalogue or CDN request.
+  read.atlas = (value, id) => {
+    const entry = cache.get(sourceFor(value))
+    return entry && now() < entry.expires ? entry.current.atlas(id) : null
+  }
+  return read
 }
 
 export const readRecordShop = createRecordShopReader()

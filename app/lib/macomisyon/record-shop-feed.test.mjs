@@ -96,6 +96,73 @@ test('the proxy only fetches listed covers and shares one bounded WebP per relea
   assert.deepEqual(calls, [[release.cover, 'error']])
 })
 
+test('one lazy 6 × 4 atlas shares cover reads and keeps a slot for each release', async () => {
+  const releases = Array.from({ length: 24 }, (_, i) => ({
+    ...release, id: 'fake-' + i, cover: 'https://i.scdn.co/image/' + i.toString(16).padStart(40, '0'),
+  }))
+  releases[1].cover = 'https://example.test/invalid'
+  const jpeg = background => sharp({ create: { width: 128, height: 128, channels: 3, background } }).jpeg().toBuffer()
+  const red = await jpeg('#ff0000'), blue = await jpeg('#0000ff')
+  const calls = []
+  let active = 0, peak = 0
+  const read = createRecordShopReader({ request: async url => {
+    calls.push(url)
+    if (url.startsWith(dev)) return Response.json({ releases })
+    active++
+    peak = Math.max(peak, active)
+    await new Promise(resolve => setImmediate(resolve))
+    active--
+    if (url === releases[5].cover) throw new Error('one image unavailable')
+    return new Response(url === releases[6].cover ? blue : red, { headers: { 'content-type': 'image/jpeg' } })
+  } })
+  assert.equal(read.atlas(dev, '0'.repeat(64)), null)
+  assert.deepEqual(calls, [])
+  const { feed, cover } = await read(dev)
+  assert.match(feed.atlas, /^\/api\/macomisyon\/record-shop\/atlas\/[0-9a-f]{64}$/)
+  const id = feed.atlas.split('/').pop()
+  for (const bad of [null, '../', '__proto__', release.cover, '0'.repeat(64)]) assert.equal(read.atlas(dev, bad), null)
+  assert.equal(read.atlas(prod, id), null)
+  assert.deepEqual(calls, [dev + '/api/macomisyon/record-shop'])
+  const [a, b, full] = await Promise.all([read.atlas(dev, id), read.atlas(dev + '/', id), cover('fake-0')])
+  assert.equal(a, b)
+  assert.equal(await cover('fake-0'), full)
+  assert.equal(await read.atlas(dev, id), a)
+  assert.equal(peak, 6)
+  assert.deepEqual(calls.slice(1).sort(), releases.map(item => item.cover).filter(url => url.startsWith('https://i.scdn.co/')).sort())
+  const { width, height, format } = await sharp(a).metadata()
+  assert.deepEqual([width, height, format], [576, 384, 'webp'])
+  const pixels = await sharp(a).raw().toBuffer()
+  function centre(x, y) {
+    const offset = ((y * 96 + 48) * width + x * 96 + 48) * 4
+    return pixels.subarray(offset, offset + 4)
+  }
+  assert.ok(centre(0, 0)[0] > 230)
+  assert.equal(centre(1, 0)[3], 0)
+  assert.equal(centre(5, 0)[3], 0)
+  assert.ok(centre(0, 1)[2] > 230)
+  assert.ok(centre(5, 3)[0] > 230)
+})
+
+test('atlas versions follow the validated order and image sources, not the counter', async () => {
+  const other = { ...release, id: 'other', cover: null }
+  for (const releases of [[], [other]]) assert.equal((await dataFor({ releases })).atlas, null)
+  const releases = [release, other]
+  const { atlas } = await dataFor({ releases })
+  assert.equal((await dataFor({ releases, newsletter: { count: 15 } })).atlas, atlas)
+  assert.notEqual((await dataFor({ releases: [other, release] })).atlas, atlas)
+  assert.notEqual((await dataFor({ releases: [{ ...release, cover: 'https://i.scdn.co/image/' + 'c'.repeat(40) }, other] })).atlas, atlas)
+  let time = 0, reads = 0
+  const read = createRecordShopReader({ now: () => time, request: async () => {
+    reads++
+    return Response.json({ releases: time ? [other, release] : releases })
+  } })
+  await read(dev)
+  time = 300_000
+  await read(dev)
+  assert.equal(read.atlas(dev, atlas.split('/').pop()), null)
+  assert.equal(reads, 2)
+})
+
 test('redirects, wrong types, malformed or oversized covers are rejected even without content-length', async () => {
   const headers = { 'content-type': 'image/jpeg' }
   const bad = [
@@ -125,6 +192,7 @@ test('shared cache, bounded fallback, short retry, recovery and no mixing of ori
   const { feed } = await read(dev)
   assert.equal(feed.newsletter.count, null)
   assert.equal(feed.releases.length, 1)
+  assert.equal(feed.atlas, (await dataFor({})).atlas)
   assert.equal(calls, 2)
   assert.deepEqual((await read(prod)).feed.releases, [])
   time += 29_999
@@ -137,6 +205,8 @@ test('shared cache, bounded fallback, short retry, recovery and no mixing of ori
   const expired = await read(dev)
   assert.deepEqual(expired.feed.releases, [])
   assert.equal(expired.cover(release.id), null)
+  assert.equal(expired.feed.atlas, null)
+  assert.equal(read.atlas(dev, feed.atlas.split('/').pop()), null)
   offline = false
   time += 30_000
   assert.equal((await read(dev)).feed.newsletter.count, 12)
