@@ -2,7 +2,9 @@
 
 Dans Umami, filtrer le site Macojaune sur le domaine voulu (`dev.macojaune.com` ou `macojaune.com`). Pour les sorties, sélectionner **`mm_project`**, grouper par `project` puis par `view`, exclure `simulation=true`. Le nombre d’événements donne les clics. Pour les visiteurs, compter les sessions distinctes sur la période, sans additionner les groupes. Un clic ne confirme ni l’arrivée ni une inscription.
 
-Une entrée directe, même avec `?lieu=…`, un rechargement ou un changement de chemin produit une vue de `/macomisyon` ou `/macomisyon/sans-carte`. Les paramètres et ancres sont omis. Dans le carnet, les liens HTML de même chemin sont reconnus par le référent de même origine. Si le navigateur le masque, le chargement ressemble à une entrée directe. Sans JavaScript ou si Umami est bloqué, le carnet reste utilisable sans mesure.
+Une entrée directe, même avec `?lieu=…`, un rechargement ou un changement de chemin produit une vue de `/macomisyon` ou `/macomisyon/sans-carte`. Dans le carnet, les liens HTML de même chemin sont reconnus par le référent de même origine. Si le navigateur le masque, le chargement ressemble à une entrée directe. Sans JavaScript ou si Umami est bloqué, le carnet reste utilisable sans mesure.
+
+Seule la vue d’arrivée conserve `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` et `utm_term`. Chaque valeur doit apparaître une seule fois et compter 1 à 64 caractères parmi `A-Z`, `a-z`, `0-9`, `.`, `_` et `-`. Utiliser des noms de campagne publics, par exemple `/macomisyon?utm_source=newsletter&utm_campaign=lancement`. Les autres paramètres et les ancres sont supprimés. Les événements, les rechargements et le passage au carnet ne reprennent pas la campagne. Si un lien HTML change de document avant le chargement du script, l’onglet peut reprendre la vue d’origine pendant 30 secondes via `sessionStorage`, à condition que le référent corresponde.
 
 | Événement | Déclencheur et propriétés |
 | --- | --- |

@@ -52,6 +52,8 @@ Des fichiers de cookies sont inscrits dans la mémoire de votre navigateur. Leur
 
 Nous utilisons Umami pour compter les visites de la carte et du carnet sans carte, repérer les problèmes de chargement et savoir quels projets les visiteurs découvrent. Nous mesurons les lieux ouverts, le temps passé dans les intérieurs par tranche, certaines actions à des paliers définis et les clics vers les projets, le carnet ou le formulaire de signalement.
 
+La première page vue peut indiquer la campagne qui vous a amené ici, par exemple une newsletter ou une vidéo. Seuls les paramètres de campagne UTM sont retenus dans l’adresse. Si vous changez de page avant le chargement d’Umami, l’onglet peut conserver le chemin de cette première page et ses paramètres de campagne pour reprendre la mesure dans les 30 secondes.
+
 Ces événements utilisent des identifiants de lieux, de projets et de boutons prédéfinis. Ils ne contiennent ni nom, ni saisie libre, ni position sur la carte, ni contenu du signalement. Les liens vers les projets indiquent Maco’misyon comme provenance avec le paramètre `utm_source=macomisyon`.
 
 ## Utilisation des e-mails
