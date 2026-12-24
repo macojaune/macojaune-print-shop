@@ -39,10 +39,29 @@ const world = computed(() => describePlaces({
   studioOpen: data.value.studio?.open === true,
 }))
 const door = computed(() => journalPlace(world.value, lieu.value))
+const { toSiteUrl } = useAssetUrls()
+const shareImage = toSiteUrl('/macomisyon/partage.jpg')
+const shareImageAlt = 'La carte 3D de Maco’misyon : Jarry, ses lieux à découvrir et un volcan géant.'
 useSeoMeta({
   title: () => (door.value?.name || 'Les lieux') + ' · Maco’misyon sans carte',
   description: 'Ouvre le carnet de Maco’misyon pour découvrir les lieux et suivre leurs Komisyon.',
   robots: 'noindex, nofollow',
+  ogType: 'website',
+  ogSiteName: 'Macojaune',
+  ogLocale: 'fr_FR',
+  ogUrl: toSiteUrl('/macomisyon/sans-carte'),
+  ogTitle: () => (door.value?.name || 'Les lieux') + ' · Maco’misyon sans carte',
+  ogDescription: 'Ouvre le carnet de Maco’misyon pour découvrir les lieux et suivre leurs Komisyon.',
+  ogImage: shareImage,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageType: 'image/jpeg',
+  ogImageAlt: shareImageAlt,
+  twitterCard: 'summary_large_image',
+  twitterTitle: () => (door.value?.name || 'Les lieux') + ' · Maco’misyon sans carte',
+  twitterDescription: 'Ouvre le carnet de Maco’misyon pour découvrir les lieux et suivre leurs Komisyon.',
+  twitterImage: shareImage,
+  twitterImageAlt: shareImageAlt,
 })
 
 const groups = computed(() => [
