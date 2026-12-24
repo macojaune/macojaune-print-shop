@@ -5,6 +5,7 @@ import StudioSpot from './StudioSpot.vue'
 import StudioStage from './StudioStage.vue'
 import { createPhotoRoll, studioReady } from '../../lib/macomisyon/studio/model.js'
 
+const { projectLink, interact } = useMacomisyonTracking()
 const props = defineProps({
   project: { type: Object, required: true },
   stages: { type: Array, required: true },
@@ -45,6 +46,7 @@ function shoot() {
   latest.value = { ...photo, slot }
   line.value = line.value.map((hung, index) => index === slot ? latest.value : hung)
   scene.value?.shoot({ slot, photo: photo.photo })
+  interact('photo')
   prepare()
 }
 function prepare() {
@@ -73,6 +75,8 @@ async function open(name, id = null) {
   if (!panel.value) trigger = document.activeElement
   selected.value = id
   panel.value = name
+  if (name === 'stage') interact('step', id)
+  else interact(name === 'stages' ? 'inventory' : name)
   await nextTick()
   heading.value?.focus({ preventScroll: true })
 }
@@ -165,7 +169,7 @@ const bar = computed(() => ({ stages: props.project.title, stage: 'Étape', spot
         <template v-else>
           <h2 id="studio-panel-title" ref="heading" tabindex="-1">{{ project.title }}</h2>
           <p>{{ project.description }}</p>
-          <a class="depot-action" :href="project.url" target="_blank" rel="noopener noreferrer">{{ project.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span></a>
+          <a class="depot-action" v-bind="projectLink(project.url, 'project')" target="_blank" rel="noopener noreferrer">{{ project.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span></a>
         </template>
       </div>
     </section>

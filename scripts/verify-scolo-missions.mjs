@@ -25,7 +25,11 @@ async function checkLinks(container, game) {
   assert.deepEqual(await container.locator('li').evaluateAll(rows => rows.map(row =>
     Array.from(row.children, cell => cell.textContent))), (game.top || []).map(({ rank, name, score }) => [String(rank), name, String(score)]))
   const urls = await container.locator('a').evaluateAll(links => links.map(link => link.href))
-  assert.deepEqual(urls, [game.playUrl, game.rankingUrl].filter(Boolean))
+  assert.deepEqual(urls, [game.playUrl, game.rankingUrl].filter(Boolean).map(href => {
+    const url = new URL(href)
+    if (!url.searchParams.has('utm_source')) url.searchParams.set('utm_source', 'macomisyon')
+    return url.href
+  }))
 }
 async function open(page) {
   checkPage(page)
@@ -98,6 +102,7 @@ try {
     }
     await button('Le projet').click()
     assert.match(await house.locator('.depot-panel').innerText(), /date de ma prochaine rencontre/)
+    assert.equal(await house.locator('.depot-panel a.depot-action').getAttribute('href'), feed.origin + '/?utm_source=macomisyon#jeu')
     await button('Fermer le panneau').click()
     const resources = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => entry.name.includes('/_nuxt/') && entry.name.endsWith('.js')))
     console.log('PASS', width, 'px', feed.games.map(g => [g.id, g.top?.length, !!g.playUrl]), 'JS page entière (octets encodés)', resources.reduce((sum, item) => sum + item.encodedBodySize, 0))
@@ -127,6 +132,7 @@ try {
     const book = await browser.newPage({ httpCredentials, javaScriptEnabled: false, viewport: { width, height } })
     checkPage(book)
     await book.goto(journal)
+    assert.equal(await book.locator('.journal-project > a.depot-action').getAttribute('href'), feed.origin + '/?utm_source=macomisyon#jeu')
     if (hidden) assert.doesNotMatch(await book.content(), /digrain/i)
     assert.equal(await book.locator('summary').count(), hidden ? 2 : 3)
     assert.deepEqual(await book.locator('.scoreboard').allTextContents(), stats)

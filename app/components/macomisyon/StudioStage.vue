@@ -1,6 +1,7 @@
 <script setup>
 import GameIcon from './GameIcon.vue'
 
+const { projectLink } = useMacomisyonTracking()
 defineProps({
   stage: { type: Object, required: true },
   simulated: Boolean,
@@ -16,7 +17,7 @@ defineProps({
       <p class="count"><b>{{ stage.count.toLocaleString('fr-FR') }} / {{ stage.goal.toLocaleString('fr-FR') }}</b> {{ stage.unit }}<template v-if="simulated"> (simulation)</template></p>
     </template>
     <p v-else class="count">Le compteur n’est pas encore branché.</p>
-    <a class="depot-action" :href="stage.url" target="_blank" rel="noopener noreferrer">{{ stage.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span></a>
+    <a class="depot-action" v-bind="projectLink(stage.url, 'stage', stage.id)" target="_blank" rel="noopener noreferrer">{{ stage.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span></a>
   </div>
 </template>
 

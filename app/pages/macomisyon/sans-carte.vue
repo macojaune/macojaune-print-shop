@@ -39,6 +39,8 @@ const world = computed(() => describePlaces({
   studioOpen: data.value.studio?.open === true,
 }))
 const door = computed(() => journalPlace(world.value, lieu.value))
+const measure = provideMacomisyonTracking('journal', id =>
+  (id === 'memebank' && bank.value.simulated) || (id === 'quilivreou' && data.value.depot?.active === false))
 const { toSiteUrl } = useAssetUrls()
 const shareImage = toSiteUrl('/macomisyon/partage.jpg')
 const shareImageAlt = 'La carte 3D de Maco’misyon : Jarry, ses lieux à découvrir et un volcan géant.'
@@ -71,6 +73,10 @@ const groups = computed(() => [
 onMounted(() => {
   if (demoBank.value) demoBank.value = createBankStore().getState()
   if (data.value.depot?.active === false) demoDepot.value = createStore().getState()
+  if (door.value?.available) {
+    const fromList = document.referrer.startsWith(location.origin + journalPath)
+    measure.enter(door.value.id, fromList ? 'list' : 'direct', !document.hidden)
+  }
 })
 </script>
 
@@ -121,10 +127,10 @@ onMounted(() => {
                 <h3>{{ place.name }}</h3>
                 <p>{{ place.description }}</p>
                 <p v-if="place.interior === 'bank'">{{ bank.label }}</p>
-                <a v-if="place.interior && place.available" :href="journalUrl(place.interior, world)" class="depot-action">
+                <a v-if="place.interior && place.available" :href="journalUrl(place.interior, world)" class="depot-action" @click="measure.placeOpen(place.id, 'list')">
                   {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
-                <a v-else-if="place.externalUrl" class="external-link" :href="place.externalUrl" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
+                <a v-else-if="place.externalUrl" class="external-link" v-bind="measure.cardLink(place)" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
                   {{ place.externalLabel }}<GameIcon name="external" :size="16" />
                 </a>
                 <small v-else-if="!place.kind && !place.interior"><GameIcon name="lock" :size="14" />{{ placeStatus(place) }}</small>

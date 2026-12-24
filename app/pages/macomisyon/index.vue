@@ -246,7 +246,31 @@ const interiorError = ref(false)
 const interiorReady = ref(false)
 const loadingInterior = computed(() => inInterior.value && !interiorReady.value && !interiorError.value
   && !(inDepot.value && depotError.value && !depotFeed.value))
-watch(interior, () => {
+const measure = provideMacomisyonTracking('map', (id: string) => {
+  if (id === 'memebank') return bank.value.simulated
+  if (id === 'quilivreou') return depotFeed.value?.active === false
+  if (id === 'scolo') return !!simulatedHouse.value
+  if (id === 'shootareas') return !!simulatedStudio.value
+  return false
+})
+const room = computed(() => worldPlaces.value.find(place => place.interior === interior.value))
+let mapStarted = 0
+let roomStarted = 0
+let entrySource = 'direct'
+function startMap() { mapStarted = performance.now() }
+watch(loaded, ready => {
+  if (ready) measure.mapReady(performance.now() - mapStarted)
+})
+watch(interiorReady, ready => {
+  if (!ready || !room.value || interiorError.value) return
+  measure.enter(room.value.id, entrySource, !document.hidden)
+  entrySource = 'history'
+})
+watch(interior, value => {
+  if (!value) {
+    measure.leave('world')
+    entrySource = 'history'
+  } else roomStarted = performance.now()
   interiorReady.value = false
   interiorError.value = false
   if (inScolo.value) void refreshHouse()
@@ -256,13 +280,18 @@ watch(interior, () => {
 // A failed first render has no context to restore.
 watch([mapError, interiorError, interior], ([failed, inside], _, onCleanup) => {
   if (!failed && !inside) return
-  const redirect = () => window.location.replace(journal.value)
+  measure.mapError(performance.now() - (inside ? roomStarted : mapStarted), inside ? room.value?.id : null)
+  const redirect = () => {
+    measure.journal('fallback')
+    window.location.replace(journal.value)
+  }
   if (failed && !loaded.value) return redirect()
   const timer = setTimeout(redirect, 2500)
   onCleanup(() => clearTimeout(timer))
 })
 
 onMounted(() => {
+  roomStarted = performance.now()
   refreshProgress()
   progressTimer = setInterval(refreshProgress, 30000)
   document.addEventListener('visibilitychange', refreshProgress)
@@ -328,16 +357,18 @@ async function showGuide() {
 
 function rememberGuide() {
   if (panel.value !== 'guide') return
+  measure.guideClosed()
   try { localStorage.setItem(guideKey, 'seen') } catch { /* The map still works for this visit. */ }
 }
 
-async function selectPlace(id: string) {
+async function selectPlace(id: string, source = 'map') {
   const place = worldPlaces.value.find(place => place.id === id)
   if (!place) return
   rememberGuide()
   const trigger = document.activeElement
   if (trigger instanceof HTMLElement && trigger !== document.body && !placeWindow.value?.contains(trigger)) placeTrigger = trigger
   else if (!currentPlace.value) placeTrigger = null
+  if (selected.value !== id || panel.value) measure.placeOpen(id, source)
   selected.value = id
   panel.value = null
   await nextTick()
@@ -358,6 +389,7 @@ async function enterPlace() {
   try {
     if (!mapError.value) await map.value?.focusProject(place.id)
     if (!alive) return
+    entrySource = 'card'
     await router.push({ path: '/macomisyon', query: { ...route.query, lieu: place.interior } })
   } finally { entering.value = false }
 }
@@ -370,6 +402,7 @@ function leavePlace() {
 
 watch([() => route.query.lieu, bankUnlocked, bankLoaded], ([lieu, unlocked, ready]) => {
   if (ready && lieu === 'bank' && !unlocked) {
+    measure.placeOpen('memebank', 'direct')
     selected.value = 'memebank'
     const query = { ...route.query }; delete query.lieu
     void router.replace({ path: '/macomisyon', query })
@@ -378,6 +411,7 @@ watch([() => route.query.lieu, bankUnlocked, bankLoaded], ([lieu, unlocked, read
 // A direct link to the closed studio lands on its place, like any other visitor.
 watch([() => route.query.lieu, studioChecked, studio], ([lieu, checked, open]) => {
   if (lieu !== 'studio' || !checked || open) return
+  measure.placeOpen('shootareas', 'direct')
   selected.value = 'shootareas'
   const query = { ...route.query }; delete query.lieu
   void router.replace({ path: '/macomisyon', query })
@@ -561,10 +595,10 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
       <div ref="gameStage" class="game-stage">
         <div v-show="!inInterior" class="world-layer" :class="{ 'has-place': currentPlace && !panel }">
           <ClientOnly>
-            <MacomisyonJarryMap v-if="!(inScolo || inStudio || studioPending) || loaded" ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
+            <MacomisyonJarryMap v-if="!(inScolo || inStudio || studioPending) || loaded" ref="map" @vue:before-mount="startMap" :active="!inInterior" :scolo-ready="scoloState.ready" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
           <MacomisyonWorldLoading v-if="!inInterior && !loaded && !mapError" class="map-loading" status="Chargement de la carte…" />
-          <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal">Voir les lieux</a></div>
+          <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal" @click="measure.journal('fallback')">Voir les lieux</a></div>
 
           <div class="map-title"><h2>Découvre<br> mes projets</h2><p>Choisis un lieu sur la carte.</p></div>
           <div class="map-tools" aria-label="Commandes de la carte">
@@ -593,7 +627,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
             <section v-else-if="panel === 'places'" id="places-panel" key="places" class="map-panel" aria-labelledby="places-title">
               <div class="panel-title"><h2 id="places-title" ref="placesTitle" tabindex="-1">Les lieux</h2><button type="button" aria-label="Fermer les lieux" @click="closePanel"><GameIcon name="close" /></button></div>
               <p>Choisis un lieu pour le repérer et découvrir sa fiche.</p>
-              <ul><li v-for="place in worldPlaces" :key="place.id"><button type="button" class="place-row" @click="selectPlace(place.id)"><span class="place-letter" :class="{ muted: !place.available && !place.kind }"><GameIcon :name="place.icon" :size="24" /></span><span><strong>{{ place.name }}</strong><small>{{ placeStatus(place) }}</small></span><GameIcon :name="place.available || place.kind ? 'arrow' : 'lock'" :size="18" /></button></li></ul>
+              <ul><li v-for="place in worldPlaces" :key="place.id"><button type="button" class="place-row" @click="selectPlace(place.id, 'list')"><span class="place-letter" :class="{ muted: !place.available && !place.kind }"><GameIcon :name="place.icon" :size="24" /></span><span><strong>{{ place.name }}</strong><small>{{ placeStatus(place) }}</small></span><GameIcon :name="place.available || place.kind ? 'arrow' : 'lock'" :size="18" /></button></li></ul>
             </section>
             <section v-else-if="panel === 'help'" id="help-panel" key="help" class="map-panel help-panel" aria-labelledby="help-title">
               <div class="panel-title"><h2 id="help-title" ref="helpTitle" tabindex="-1">À propos</h2><button type="button" aria-label="Fermer l’aide" @click="closePanel"><GameIcon name="close" /></button></div>
@@ -626,9 +660,9 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
               <div v-if="selected === 'memebank' && (!bankUnlocked || !isBankDemo(bankFeed))" class="bank-curiosity" role="status">
                 <span>{{ bankLoaded ? bank.label : 'Chargement des visites…' }}</span>
               </div>
-              <a v-if="currentPlace?.kind === 'external' && currentPlace.externalUrl && currentPlace.externalLabel" class="enter-depot" :href="currentPlace.externalUrl" target="_blank" rel="noopener noreferrer" :aria-label="`${currentPlace.externalLabel} (nouvel onglet)`">{{ currentPlace.externalLabel }}<GameIcon name="external" /></a>
+              <a v-if="currentPlace?.kind === 'external' && currentPlace.externalUrl && currentPlace.externalLabel" class="enter-depot" v-bind="measure.cardLink(currentPlace)" target="_blank" rel="noopener noreferrer" :aria-label="`${currentPlace.externalLabel} (nouvel onglet)`">{{ currentPlace.externalLabel }}<GameIcon name="external" /></a>
               <button v-else-if="currentPlace?.available && currentPlace.interior" ref="enterButton" type="button" class="enter-depot" :disabled="entering" @click="enterPlace">{{ entering ? 'On y va…' : currentPlace.enterLabel }}<GameIcon name="arrow" /></button>
-              <button v-else-if="selected !== 'memebank' && !currentPlace.kind" type="button" class="closed-place" @click="selectPlace('quilivreou')"><GameIcon name="lock" :size="16" />Lieu fermé<span>Approcher le hangar</span></button>
+              <button v-else-if="selected !== 'memebank' && !currentPlace.kind" type="button" class="closed-place" @click="selectPlace('quilivreou', 'card')"><GameIcon name="lock" :size="16" />Lieu fermé<span>Approcher le hangar</span></button>
             </div>
           </section>
         </div>
@@ -654,8 +688,8 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 
     <footer class="game-footer">
       <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : inStudio ? studio?.project.title + ' · La maison sur l’eau' : 'Scolo · La maison aux cartons' }}</span>
-      <a class="journal-link" :href="journal">Version sans carte</a>
-      <a class="feedback-link" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer">Signaler un bug ou une amélioration</a>
+      <a class="journal-link" :href="journal" @click="measure.journal('link')">Version sans carte</a>
+      <a class="feedback-link" @click="measure.feedback()" @auxclick.middle="measure.feedback()" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer">Signaler un bug ou une amélioration</a>
     </footer>
     <p class="game-live" aria-live="polite">{{ liveMessage }}</p>
     <ClientOnly><MacomisyonDevPanel :context="devContext" /></ClientOnly>

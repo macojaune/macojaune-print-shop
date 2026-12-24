@@ -48,12 +48,14 @@ export function createMacomisyonTracking({ view, send, simulated, now = () => pe
   }
   function leave(reason = 'page') {
     if (!room) return
+    const id = room.id
     visible(false)
     track('leave', { reason, duration: timeBucket(room.elapsed) })
     room = null
+    return id
   }
   function enter(id, source, show = true) {
-    if (!knownPlaces.has(id) || room?.id === id) return
+    if (!knownPlaces.has(id) || room?.id === id || !['direct', 'list', 'card', 'history'].includes(source)) return
     leave('switch')
     room = { id, start: show ? now() : null, elapsed: 0, simulated: simulated(id) }
     track('enter', { source })
@@ -80,7 +82,7 @@ export function createMacomisyonTracking({ view, send, simulated, now = () => pe
     guideClosed: () => track('guide_close'),
     feedback: () => track('feedback'),
     journal: source => track('journal', { source }),
-    mapReady: ms => track('map_ready', { load: loadBucket(ms) }),
-    mapError: (ms, place) => track('map_error', { load: loadBucket(ms) }, knownPlaces.has(place) ? place : undefined),
+    mapReady: ms => track('map_ready', { load: loadBucket(ms) }, null),
+    mapError: (ms, place) => track('map_error', { load: loadBucket(ms) }, knownPlaces.has(place) ? place : null),
   }
 }

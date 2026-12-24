@@ -6,6 +6,7 @@ import ScoloGame from './ScoloGame.vue'
 import { scoloState } from '../../lib/macomisyon/scolo/model.js'
 import { scoloGames, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
 
+const { projectLink, interact } = useMacomisyonTracking()
 const props = defineProps({
   feed: { type: Object, default: null },
   days: { type: Number, default: null },
@@ -17,13 +18,13 @@ const games = computed(() => scoloGames(props.feed, props.feed && scoloState(pro
   <section class="journal-project">
     <h2>{{ scoloProject.title }}</h2>
     <p>{{ scoloProject.description }}</p>
-    <a v-if="feed" class="depot-action" :href="feed.origin + '/#jeu'" target="_blank" rel="noopener noreferrer">
+    <a v-if="feed" class="depot-action" v-bind="projectLink(feed.origin + '/#jeu', 'project')" target="_blank" rel="noopener noreferrer">
       {{ scoloProject.action }}<GameIcon name="external" /><span class="sr-only"> (nouvel onglet)</span>
     </a>
     <ScoloBoard :days="days" :feed="feed" />
     <h3>Les mini-jeux</h3>
     <p v-if="!feed">Rencontres Scolo indisponibles.</p>
-    <details v-for="item in games" :key="item.id" :data-state="item.unlocked ? 'completed' : null">
+    <details v-for="item in games" :key="item.id" :data-state="item.unlocked ? 'completed' : null" @toggle="$event.currentTarget.open && interact('step', item.id)">
       <summary>
         <span>{{ item.label }}</span>
         <small v-if="item.unlocked !== null">{{ item.unlocked ? 'Débloqué' : 'Verrouillé' }}</small>

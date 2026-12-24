@@ -48,6 +48,12 @@ MARVINL.COM s'engage sur les règles déontologiques suivantes :
 
 Des fichiers de cookies sont inscrits dans la mémoire de votre navigateur. Leur durée de vie est permanente. Ils contiennent un identifiant unique par navigateur. Ils constituent l'historique des visites sur notre site et sur chacune de ses pages. Vous avez toujours la possibilité de paramétrer votre navigateur afin de refuser ces cookies sans altérer pour autant votre navigation sur notre site.
 
+## Mesure d’audience de Maco’misyon
+
+Nous utilisons Umami pour compter les visites de la carte et du carnet sans carte, repérer les problèmes de chargement et savoir quels projets les visiteurs découvrent. Nous mesurons les lieux ouverts, le temps passé dans les intérieurs par tranche, certaines actions à des paliers définis et les clics vers les projets, le carnet ou le formulaire de signalement.
+
+Ces événements utilisent des identifiants de lieux, de projets et de boutons prédéfinis. Ils ne contiennent ni nom, ni saisie libre, ni position sur la carte, ni contenu du signalement. Les liens vers les projets indiquent Maco’misyon comme provenance avec le paramètre `utm_source=macomisyon`.
+
 ## Utilisation des e-mails
 
 Dès lors que vous passez une commande sur notre site vous nous communiquez vos coordonnées e-mail qui sont utilisées pour le suivi de votre commande. Ces coordonnées sont également utilisées pour vous envoyer nos bulletins d'informations sur nos projets. Si vous ne souhaitez plus recevoir d'informations de la part de MARVINL.COM, nous vous donnons toujours la possibilité par retour de mail ou en cliquant sur le lien présent dans les e-mails de vous désabonner de cette liste de diffusion.
