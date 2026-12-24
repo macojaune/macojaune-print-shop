@@ -8,11 +8,31 @@ import { createStudioSimulation, studioReady, studioStages } from '../../lib/mac
 import { devToolsFlag, registerDevSections } from '../../lib/macomisyon/dev-tools.js'
 
 definePageMeta({ layout: 'macomisyon', pageTransition: false })
+const { toSiteUrl } = useAssetUrls()
+const shareImage = toSiteUrl('/macomisyon/partage.jpg')
+const shareImageAlt = 'La carte 3D de Maco’misyon : Jarry, ses lieux à découvrir et un volcan géant.'
 useSeoMeta({
   title: "Maco'misyon · Un monde à découvrir",
   description: "Un monde à explorer. Des lieux à découvrir, des Komisyon à accomplir et des projets qui prennent vie.",
-  robots: 'noindex, nofollow',
+  ogType: 'website',
+  ogSiteName: 'Macojaune',
+  ogLocale: 'fr_FR',
+  ogUrl: toSiteUrl('/macomisyon'),
+  ogTitle: "Maco'misyon · Un monde à découvrir",
+  ogDescription: 'Un monde à explorer. Des lieux à découvrir, des Komisyon à accomplir et des projets qui prennent vie.',
+  ogImage: shareImage,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageType: 'image/jpeg',
+  ogImageAlt: shareImageAlt,
+  twitterCard: 'summary_large_image',
+  twitterTitle: "Maco'misyon · Un monde à découvrir",
+  twitterDescription: 'Un monde à explorer. Des lieux à découvrir, des Komisyon à accomplir et des projets qui prennent vie.',
+  twitterImage: shareImage,
+  twitterImageAlt: shareImageAlt,
 })
+// Places open with ?lieu=…: search engines only keep the map itself.
+useHead({ link: [{ rel: 'canonical', href: toSiteUrl('/macomisyon') }] })
 
 type MapView = { target: number[]; zoom: number }
 type MapHandle = { focusProject: (id: string) => Promise<unknown>; resetView: () => void; zoomBy: (factor: number) => void; getView: () => MapView | undefined; setView: (view: MapView) => Promise<unknown>; setBottomInset?: (pixels: number) => void }

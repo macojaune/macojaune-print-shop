@@ -10,6 +10,7 @@ const STATIC_ROUTES = [
   { loc: "/", priority: "1.0" },
   { loc: "/galerie", priority: "0.9" },
   { loc: "/projets", priority: "0.9" },
+  { loc: "/macomisyon", priority: "0.9" },
   { loc: "/blog", priority: "0.8" },
   { loc: "/a-propos", priority: "0.7" },
   { loc: "/photozine", priority: "0.5" },
