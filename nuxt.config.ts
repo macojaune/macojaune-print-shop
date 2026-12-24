@@ -40,6 +40,9 @@ export default defineNuxtConfig({
     studioOpen: false,
     // Source of its public spots (NUXT_SHOOTAREAS_ORIGIN).
     shootareasOrigin: 'https://shootareas.marvinl.com',
+    // The record shop stays visible but closed until explicitly opened.
+    recordShopOpen: false,
+    stayconnectOrigin: 'https://stayconnect.marvinl.com',
     stripe: {
       key: stripeSecretKey,
       webhookSecret: stripeWebhookSecret,
