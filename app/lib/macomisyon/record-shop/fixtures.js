@@ -21,10 +21,10 @@ function lettering(parent, w, h, x, y, z) {
 // A string of lamps fills from left to right with the newsletter. No gauge
 // at all for unknown counts, and the lettering lights up only at the goal.
 export function shopSign(b, scene, title) {
-  b.box([5.27, 1.75, .21], [0, 3.92, -2.22], walnut)
-  b.box([5.18, 1.67, .06], [0, 3.92, -2.08], brass)
+  b.box([5.27, 1.75, .21], [-2.86, 3.98, -5.48], walnut)
+  b.box([5.18, 1.67, .06], [-2.86, 3.98, -5.34], brass)
   b.finish('marquee', scene)
-  const paint = lettering(scene, 5.07, 1.56, 0, 3.92, -2.035)
+  const paint = lettering(scene, 5.07, 1.56, -2.86, 3.98, -5.295)
   return progress => paint(ctx => {
     ctx.fillStyle = progress === 1 ? '#b43621' : '#17363c'
     ctx.fillRect(0, 0, 512, 160)
@@ -47,34 +47,10 @@ export function shopSign(b, scene, title) {
   })
 }
 
-export function bins(b, scene) {
-  // A low lip leaves the sleeve visible. Two rows of records behind it.
-  for (const x of [-4.72, -.2]) b.box([.12, .78, 3.31], [x, 1.4, .62], walnut)
-  for (let i = 0; i < 10; i++) {
-    for (const x of [-3.53, -1.38]) {
-      const color = [brass, dark, mint, coral, paper][(i + (x < -2 ? 0 : 2)) % 5]
-      b.box([2.07, 2.14, .065], [x, 2.09, -.76 + i * .12], color, [-.23, 0, 0])
-    }
-  }
-  b.box([4.62, .55, .13], [-2.46, 1.29, 2.23], 0xbb4c32)
-  b.box([4.64, .09, .16], [-2.46, 1.6, 2.22], 0xff8857)
-  for (const x of [-4.61, -.31]) b.round([.09, .03, .09], [x, 1.34, 2.31], brass, [Math.PI / 2, 0, 0])
-  b.finish('crates', scene)
-  const paint = lettering(scene, 1.98, .46, -2.46, 1.3, 2.305)
-  paint(ctx => {
-    ctx.fillStyle = '#ffedca'
-    ctx.fillRect(0, 0, 512, 160)
-    ctx.textAlign = 'center'
-    ctx.font = '126px Tanker, sans-serif'
-    ctx.fillStyle = '#17363c'
-    ctx.fillText('Nouveautés', 256, 124, 452)
-  })
-}
-
 export function turntable(b, scene) {
   const deck = new THREE.Group()
-  deck.position.set(2.42, 1.58, .62)
-  deck.rotation.x = .18
+  deck.position.set(0, 0, 0)
+  deck.rotation.x = .06
   scene.add(deck)
   const x = -.34
   b.box([4.61, .48, 3.47], [0, -.19, 0], walnut)
