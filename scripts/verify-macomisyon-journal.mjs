@@ -55,7 +55,7 @@ try {
     await tabTo(page, '.journal-access')
     await page.keyboard.press('Enter')
     await page.waitForURL(url)
-    assert.equal(await page.locator('.leaf li').count(), 9)
+    assert.equal(await page.locator('.leaf li').count(), 10)
     assert.doesNotMatch(await page.locator('main').innerHTML(), /memebank|quilivreou|scolo|shootareas|omasla|kokolo|zikak/i)
     assert.equal(await page.locator('#volcano a').getAttribute('href'), 'https://maggma.studio/?utm_source=macomisyon')
     assert.equal(await page.locator('#billboard h3').innerText(), 'Slop ou Pwòp')

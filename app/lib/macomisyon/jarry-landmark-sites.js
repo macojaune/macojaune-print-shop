@@ -15,6 +15,8 @@ export const LANDMARK_SITES = {
   omasla: { x: 95.4, z: -56.6, angle: -.4, scale: 4.4, model: { width: 1, depth: .8, height: .35 }, clears: { width: 4.4, depth: 3.52 } },
   // North shoulder of the expressway, southwest of the La Jaille roundabout.
   'slop-ou-pwop': { x: -41.75, z: -84.75, angle: .2, scale: 8, clears: { width: 12, depth: 2.4 } },
+  // From way/131124535/0 eastwards, stopping before the mangrove.
+  disquaire: { x: -27.9, z: -39.2, angle: 0, clears: { width: 7.4, depth: 3.4 } },
 }
 
 function inRing(x, z, ring) {

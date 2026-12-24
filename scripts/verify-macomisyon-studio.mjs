@@ -52,7 +52,7 @@ try {
     await probe.screenshot({ path: output + '/ferme-390.png' })
     for (const [url, body] of seen) assert.doesNotMatch(body, /ShootAreas|shootareas\.marvinl/, url)
     await probe.goto(journal)
-    assert.equal(await probe.locator('.leaf li').count(), 9)
+    assert.equal(await probe.locator('.leaf li').count(), 10)
     assert.doesNotMatch(await probe.content(), /ShootAreas|shootareas\.marvinl/)
     assert.match(await probe.locator('#camera').innerText(), /encore fermée/)
     assert.equal(await probe.locator('#camera a').count(), 0)

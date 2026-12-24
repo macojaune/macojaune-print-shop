@@ -2,6 +2,7 @@
 withDefaults(defineProps<{ name: string; size?: number }>(), { size: 20 })
 
 const paths: Record<string, string> = {
+  vinyl: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-7 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM6 10a6 6 0 0 1 4-4m8 8a6 6 0 0 1-4 4',
   arcade: 'M5 4h14l2 16h-5l-2-4h-4l-2 4H3L5 4Zm2 4v6m-3-3h6m5-2h.01M18 12h.01',
   bank: 'm2 8 10-5 10 5H2Zm2 12h16M2 23h20M5 11v6m5-6v6m4-6v6m5-6v6',
   chat: 'M3 4h18v12H9l-6 5V4Zm4 4h10M7 12h6',
