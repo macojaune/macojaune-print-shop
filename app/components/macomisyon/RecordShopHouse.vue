@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
         <canvas ref="canvas" role="img" aria-label="Un bac de disques à gauche, une platine à droite. Les inscriptions allument l’enseigne." />
       </div>
       <template v-if="current">
-        <p class="hint">{{ placed ? "Disque posé ! Ouvre sa fiche ou choisis le suivant." : "Glisse le disque sur la platine ou touche la pochette." }}</p>
+        <p class="hint gesture">{{ placed ? "Disque posé ! Ouvre sa fiche ou choisis le suivant." : "Glisse le disque sur la platine ou touche la pochette." }}</p>
         <div class="selector" role="group" aria-label="Dans les bacs">
           <button type="button" class="browse" aria-label="Pochette précédente" :disabled="shop.releases.length < 2" @click="flip(-1)"><GameIcon name="back" /></button>
           <div class="sleeve" aria-live="polite" aria-atomic="true">
@@ -148,13 +148,16 @@ onBeforeUnmount(() => {
   .selector :is(a,button) { min-height: 44px; }
 }
 @media (max-height: 610px) and (max-width: 700px) {
-  .hint { display: none; }
+  .gesture { display: none; }
 }
 @media (max-height: 550px) and (orientation: landscape) {
   .record-shop { display: grid; grid-template-columns: 1fr minmax(270px, 36%); }
   .counter { padding: 4px 10px 10px; }
-  .shop-scene { min-height: 160px; }
-  .selector { gap: 6px; grid-template-columns: auto 1fr auto; }
-  .selector .record-action { grid-column: 1/-1; }
+  .shop-scene { min-height: 120px; }
+  .hint { margin-bottom: 6px; font-size: 13px; }
+  .selector { gap: 6px; }
+  .selector .record-action { padding: 8px; font-size: 13px; line-height: 1.15; }
+  .sleeve { gap: 8px; }
+  .credit strong { font-size: 16px; }
 }
 </style>
