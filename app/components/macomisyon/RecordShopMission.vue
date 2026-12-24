@@ -53,7 +53,8 @@ async function toggle(open) {
           <li v-for="(stage, i) of shop.stages" :key="stage.id">
             <h4>{{ stage.title }} <small>{{ i ? 'À venir' : done ? 'Objectif atteint' : 'En cours' }}</small></h4>
             <p>{{ stage.description }}</p>
-            <strong v-if="!i">{{ count ?? 'Compteur indisponible' }} / {{ goal }} inscriptions</strong>
+            <strong v-if="!i && count === null">Objectif de {{ goal }} inscriptions · Compteur indisponible</strong>
+            <strong v-else-if="!i">{{ count }} / {{ goal }} inscriptions</strong>
           </li>
         </ol>
       </div>
@@ -97,5 +98,20 @@ li strong { display: block; margin-top: 8px; font-size: 14px; }
   .mission { gap: 10px; }
   .actions .depot-action { padding: 8px; font-size: 13px !important; gap: 5px; }
   .actions button { padding: 0 8px; }
+}
+@media (max-width: 700px) and (max-height: 740px), (orientation: landscape) and (max-height: 550px) {
+  .mission:not(.journal) { grid-template-columns: 1fr; gap: 7px; padding: 9px 10px; }
+  .mission:not(.journal) .intro h2 { font-size: 23px; }
+  .depot-panel-content { padding: 14px; }
+  .depot-panel li { padding: 9px 0; }
+  .depot-panel h4 { font-size: 21px; }
+  .depot-panel small { white-space: nowrap; }
+  .mission:not(.journal) .intro p { font-size: 13px; line-height: 1.3; }
+  .mission:not(.journal) .progress p { line-height: 1.25; }
+  .depot-gauge { margin: 4px 0; height: 4px; }
+  .actions .depot-action { font-size: 12px !important; }
+}
+@media (max-width: 700px) and (max-height: 610px) {
+  .mission:not(.journal) .intro h2 { position: absolute; clip-path: inset(50%); }
 }
 </style>
