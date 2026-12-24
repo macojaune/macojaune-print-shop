@@ -63,5 +63,6 @@ export function createRecordShopLandmark() {
   for (const part of parts) part.dispose()
   shop.castShadow = shop.receiveShadow = true
   group.add(shop)
-  return { group, hit: shop, occluder: shop, footprint: { width: 7.4, depth: 3.4 }, markerHeight: 10.1, labelOffset: 28, focusWidth: 17, focusHeight: 4.7 }
+  // Until the two silhouettes separate, keep the pin off the billboard to the north.
+  return { group, minPixelsPerUnit: 4.2, hit: shop, occluder: shop, footprint: { width: 7.4, depth: 3.4 }, markerHeight: 10.1, labelOffset: 28, focusWidth: 17, focusHeight: 4.7 }
 }

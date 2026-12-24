@@ -17,7 +17,7 @@ let world, timer, placements = 0
 const controller = new AbortController()
 
 async function flip(direction) {
-  const size = shop.value?.releases.length
+  const size = shop.value?.releases.length ?? 0
   if (!world || size < 2) return
   const restore = releaseLink.value && document.activeElement === releaseLink.value
   index.value = (index.value + direction + size) % size
@@ -54,13 +54,16 @@ async function update() {
     const next = await read()
     if (controller.signal.aborted) return
     if (!next.open) return emit('closed')
-    shop.value = { ...next, releases: shop.value.releases }
+    if (!shop.value.releases.length && next.releases.length) {
+      shop.value = next
+      world?.refill(next.releases)
+    } else shop.value = { ...next, releases: shop.value.releases }
     world?.update(shop.value)
   } catch { /* Leave the last confirmed reading intact. */ }
 }
 onMounted(async () => {
   try {
-    const [feed, { createRecordShop }] = await Promise.all([read(), import('../../lib/macomisyon/record-shop/world.js'), document.fonts.load('36px Tanker')])
+    const [feed, { createRecordShop }] = await Promise.all([read(), import('../../lib/macomisyon/record-shop/world.js'), document.fonts.load('36px Tanker').catch(() => {})])
     if (controller.signal.aborted) return
     if (!feed.open) return emit('closed')
     shop.value = feed
@@ -88,7 +91,7 @@ onBeforeUnmount(() => {
         <canvas ref="canvas" role="img" aria-label="Un bac de disques à gauche, une platine à droite. Les inscriptions allument l’enseigne." />
       </div>
       <template v-if="current">
-        <p class="hint">Feuillette les pochettes ou glisse un disque sur la platine.</p>
+        <p class="hint">{{ placed ? "Disque posé ! Ouvre sa fiche ou choisis le suivant." : "Glisse le disque sur la platine ou touche la pochette." }}</p>
         <div class="selector" role="group" aria-label="Dans les bacs">
           <button type="button" class="browse" aria-label="Pochette précédente" :disabled="shop.releases.length < 2" @click="flip(-1)"><GameIcon name="back" /></button>
           <div class="sleeve" aria-live="polite" aria-atomic="true">
@@ -111,12 +114,12 @@ onBeforeUnmount(() => {
 
 <style scoped src="~/assets/css/macomisyon-interior.css" />
 <style scoped>
-.record-shop { display: flex; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior: contain; background: #fae3ba; }
+.record-shop { position: static; display: flex; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior: contain; background: #fae3ba; }
 .counter { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; padding: 0 14px 14px; color: var(--depot-ink); background: linear-gradient(#f3d9ac, #f8ebce 70%, #f6e8c8); }
 .shop-scene { flex: 1 0 auto; position: relative; width: 100%; min-height: min(60vw, 260px); }
 .shop-scene canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 .shop-scene canvas:active { cursor: grabbing; }
-.hint { text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.4; margin: 0 0 10px; }
+.hint { color: var(--depot-ink); text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.4; margin: 0 0 10px; }
 .selector { display: grid; width: min(100%, 714px); grid-template-columns: auto 1fr auto minmax(200px, auto); align-items: center; gap: 12px; }
 .sleeve { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .number { font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -136,6 +139,16 @@ onBeforeUnmount(() => {
   .hint { font-size: 13px; }
   .credit strong { font-size: 16px; }
   .number { font-size: 12px; }
+}
+@media (max-width: 700px) and (max-height: 740px) {
+  .shop-scene { min-height: 146px; }
+  .counter { padding: 0 10px 8px; }
+  .hint { margin-bottom: 5px; font-size: 12px; }
+  .selector { gap: 6px; }
+  .selector :is(a,button) { min-height: 44px; }
+}
+@media (max-height: 610px) and (max-width: 700px) {
+  .hint { display: none; }
 }
 @media (max-height: 550px) and (orientation: landscape) {
   .record-shop { display: grid; grid-template-columns: 1fr minmax(270px, 36%); }

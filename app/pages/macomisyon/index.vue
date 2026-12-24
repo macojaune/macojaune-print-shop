@@ -623,7 +623,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
       <div ref="gameStage" class="game-stage">
         <div v-show="!inInterior" class="world-layer" :class="{ 'has-place': currentPlace && !panel }">
           <ClientOnly>
-            <MacomisyonJarryMap v-if="!(inScolo || inStudio || studioPending || inRecordShop || recordShopPending) || loaded" ref="map" @vue:before-mount="startMap" :active="!inInterior" :scolo-ready="scoloState.ready" :record-shop-open="recordShopOpen === true" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
+            <MacomisyonJarryMap v-if="!(inScolo || inStudio || studioPending || inRecordShop || recordShopPending) || loaded" ref="map" :active="!inInterior" :scolo-ready="scoloState.ready" :record-shop-open="recordShopOpen === true" :bank-state="bankState" :repaired="depotRepaired" :selected="selected" @vue:before-mount="startMap" @select="selectPlace" @ready="loaded = true; mapError = false" @error="mapError = true" />
           </ClientOnly>
           <MacomisyonWorldLoading v-if="!inInterior && !loaded && !mapError" class="map-loading" status="Chargement de la carte…" />
           <div v-if="mapError" class="world-loading world-fallback" role="status"><GameIcon name="map" :size="40" /><strong>La vue 3D est indisponible.</strong><span>Ouverture de la version sans carte…</span><a class="game-button" :href="journal" @click="measure.journal('fallback')">Voir les lieux</a></div>

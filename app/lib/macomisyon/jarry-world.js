@@ -316,9 +316,11 @@ export function createJarryWorld(container, { onSelect = () => {}, onLabels = ()
     const nextView=[width,height,camera.zoom,...controls.target.toArray(),selectedProject,bottomInset].join(':')
     if(nextView===labelView) return
     labelView=nextView
-    const labels=markerData.map(({id,position,selectedOnly,labelOffset=0})=>{
+    const pixelsPerUnit=width*camera.zoom/(camera.right-camera.left)
+    const labels=markerData.map(({id,position,selectedOnly,labelOffset=0,minPixelsPerUnit=0})=>{
+      const show=id===selectedProject||(!selectedOnly&&pixelsPerUnit>=minPixelsPerUnit)
       projection.copy(position).project(camera)
-      return {id,x:(projection.x+1)*width/2,y:(1-projection.y)*height/2-labelOffset,visible:(!selectedOnly||id===selectedProject)&&Math.abs(projection.x)<1.08&&Math.abs(projection.y)<1.08&&projection.z<1}
+      return {id,x:(projection.x+1)*width/2,y:(1-projection.y)*height/2-labelOffset,visible:show&&Math.abs(projection.x)<1.08&&Math.abs(projection.y)<1.08&&projection.z<1}
     })
     // Keep touch targets at their readable size. At overview scale only display
     // non-overlapping landmarks; every place remains in the ordinary place list.

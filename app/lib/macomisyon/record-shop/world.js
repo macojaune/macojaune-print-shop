@@ -76,7 +76,8 @@ export function createRecordShop(canvas, { shop, onFlip, onPlace, onAvailability
   const b = createBuilder(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88 }))
   buildShopRoom(b, scene)
   const sign = shopSign(b, scene, shop.project.title)
-  sign(lights(shop))
+  let progress = lights(shop), releases = shop.releases
+  sign(progress)
   bins(b, scene)
   const { disc, arm, label } = turntable(b, scene)
   b.dispose()
@@ -97,7 +98,7 @@ export function createRecordShop(canvas, { shop, onFlip, onPlace, onAvailability
     invalidate()
   }
   function show(index, direction = 0) {
-    current = crate(shop.releases, index)
+    current = crate(releases, index)
     covers.retain(current.map(item => item?.cover))
     flip = direction && !reduced() ? { start: performance.now(), direction } : null
     drop = null
@@ -219,7 +220,15 @@ export function createRecordShop(canvas, { shop, onFlip, onPlace, onAvailability
   resize()
   show(0)
   return {
-    show, place, update: data => sign(lights(data)) || invalidate(),
+    show, place,
+    refill(next) { releases = next; show(0) },
+    update(data) {
+      const next = lights(data)
+      if (next === progress) return
+      progress = next
+      sign(progress)
+      invalidate()
+    },
     dispose() {
       disposed = true
       cancelAnimationFrame(frame)

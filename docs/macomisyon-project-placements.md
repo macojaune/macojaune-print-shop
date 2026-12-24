@@ -8,6 +8,7 @@ Marvin veut une carte qui devient « un monde à part ». Les lieux de projets n
 | --- | --- | --- |
 | MAGGMA Studio | Volcan de 600 m de haut et environ 550 m de large | `32.5, 15`, à l’ouest du boulevard de la Pointe de Jarry, qui reste ouvert. Le petit U d’origine est sous les pentes. |
 | Slop ou Pwòp | Panneau de 240 m de large et de haut | `-41.75, -84.75`, au nord de la voie rapide |
+| Le disquaire | Boutique de 148 × 68 m portant un vinyle de 147 m de diamètre | `-27.9, -39.2`, près de la rue Henri Becquerel. |
 | Scolo | Maison de 108 × 96 m | `-7.2, -22.4` |
 | O Mas La | Cour de 88 × 70 m | `95.4, -56.6`, à 170 m de l’emplacement précédent pour laisser les rues libres |
 
@@ -60,13 +61,18 @@ Deux décors non interactifs reprennent les observations et captures de Marvin. 
 
 Les volumes suivent le MNT et l’élévation de la route rendue. Leurs bases descendent jusqu’au terrain sur les accotements pour éviter une suspension aux bords. Le module `jarry-roadworks.js` possède et libère ses ressources ; il n’ajoute ni repère, ni fiche, ni mission.
 
+## Le disquaire · 24 décembre 2026
+
+La boutique fictive reprend tout le bâtiment `way/131124535/0` et s’étend vers l’est. La zone `clears` de 7,4 × 3,4 unités retire huit bâtiments du décor. Elle laisse libres la chaussée et la mangrove. Le vinyle incliné se reconnaît à ses sillons et à son étiquette jaune. Sa surface est cliquable. Le repère attend que le zoom dégage le panneau voisin.
+
+La carte et le carnet gardent le nom du projet pour l’intérieur. Voir [le magasin de disques](macomisyon/disquaire.md) pour l’ouverture, les sorties et la newsletter.
+
 ## Autres implantations à discuter
 
-Ces sept emplacements restent des propositions ; aucun modèle ni accès applicatif correspondant n’a été ajouté.
+Ces six emplacements restent des propositions ; aucun modèle ni accès applicatif correspondant n’a été ajouté.
 
 | Projet | Scène proposée | Voisinage |
 | --- | --- | --- |
-| #StayConnect | Petit disquaire à Jarry, dans le secteur SACEM / Les Tropiques proposé par Marvin | Candidat `way/131124535/0`, près de la rue Henri Becquerel ; deux points d’annuaire distants de 254 m, occupation SACEM non confirmée. |
 | ProblemBox | Local d’écoute et répondeur | Rue Eugène Freyssinet, près des bureaux du studio. |
 | Chat mange quoi ? | Boutique avec chat, gamelle et carnet | Rue Jacques Portecop, près de l’atelier Zikak. |
 | MémoireHub | Bibliothèque et reprographie | Passage des Sargasses, près de MemeBank. |
