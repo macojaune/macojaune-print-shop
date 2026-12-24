@@ -102,11 +102,12 @@ async function checkRoom(feed, width, height) {
     await page.close()
     return
   }
+  const sheet = feed.atlas && page.waitForResponse(r => r.url().startsWith(api + '/atlas/'))
   await page.locator('.enter-depot').click()
   await page.locator('.record-shop:not([inert]) #shop-newsletter').waitFor()
   assert.equal(await page.locator('#shop-newsletter').getAttribute('href'), feed.project.url)
   assert.equal(await page.locator('audio,video').count(), 0)
-  if (feed.atlas) await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.includes('/record-shop/atlas/')))
+  if (sheet) assert.equal(await (await sheet).finished(), null)
   await capture(page, 'boutique-' + width)
   assert.equal(covers.length, 0)
   assert.deepEqual(sheets, feed.atlas ? [200] : [])
@@ -122,6 +123,8 @@ async function checkRoom(feed, width, height) {
   const waitForView = view => page.locator('.record-shop[data-view="' + view + '"]').waitFor()
   await waitForView('shop')
   if (feed.releases.length) {
+    const first = feed.releases[0].cover
+    const cover = first && page.waitForResponse(r => r.url() === origin + first)
     // Hit the first jacket directly with a finger. Exercise the cashier too.
     if (width === 390) {
       const box = await scene.boundingBox()
@@ -131,7 +134,7 @@ async function checkRoom(feed, width, height) {
     assert.equal(await title.innerText(), feed.releases[0].title)
     assert.equal(await shop.locator('.credit time').getAttribute('datetime'), feed.releases[0].date)
     assert.ok((await release.getAttribute('href')).startsWith(feed.releases[0].url))
-    if (feed.releases[0].cover) await page.waitForFunction(url => performance.getEntriesByName(location.origin + url).length > 0, feed.releases[0].cover)
+    if (cover) assert.equal(await (await cover).finished(), null)
     await capture(page, 'bac-' + width)
     assert.ok(covers.length <= 3 && covers.every(status => status === 200))
     console.log({ width, sheets, covers, view: await shop.getAttribute('data-view') })
