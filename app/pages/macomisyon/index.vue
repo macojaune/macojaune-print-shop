@@ -718,7 +718,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
     <footer class="game-footer">
       <span v-if="inInterior" class="interior-name">{{ inDepot ? 'QuiLivreOù · Le Dépôt Q' : inBank ? 'Memebank · Le casse du sérieux' : inRecordShop ? 'Le disquaire' : inStudio ? studio?.project.title + ' · La maison sur l’eau' : 'Scolo · La maison aux cartons' }}</span>
       <a class="journal-link" :href="journal" @click="measure.journal('link')" @click.exact="measure.leavePage('journal')">Version sans carte</a>
-      <a class="feedback-link" @click="measure.feedback()" @auxclick.middle="measure.feedback()" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer">Signaler un bug ou une amélioration</a>
+      <a class="feedback-link" href="https://tally.so/r/WJzDrJ" target="_blank" rel="noopener noreferrer" @click="measure.feedback()" @auxclick.middle="measure.feedback()">Signaler un bug ou une amélioration</a>
     </footer>
     <p class="game-live" aria-live="polite">{{ liveMessage }}</p>
     <ClientOnly><MacomisyonDevPanel :context="devContext" /></ClientOnly>
