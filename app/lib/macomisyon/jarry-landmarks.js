@@ -4,9 +4,10 @@ import { createKokoloLandmark } from './landmarks/kokolo.js'
 import { createMaggmaLandmark } from './landmarks/maggma.js'
 import { createOmaslaLandmark } from './landmarks/omasla.js'
 import { createSlopLandmark } from './landmarks/slop-ou-pwop.js'
+import { createRecordShopLandmark } from './landmarks/disquaire.js'
 import { parkOnTerrain, rootInTerrain, seatOnTerrain } from './landmarks/placement.js'
 
-const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark, 'slop-ou-pwop': createSlopLandmark }
+const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark, 'slop-ou-pwop': createSlopLandmark, disquaire: createRecordShopLandmark }
 
 /** Additional authored places, separate from the four original project plinths. */
 export function createJarryLandmarks(sites) {
