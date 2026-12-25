@@ -34,8 +34,11 @@ async function checkSubscribers(panel, feed) {
   const goal = feed.stages[0].goal
   const label = count === null ? 'Objectif de ' + goal + ' abonnés' : count + ' / ' + goal + ' abonnés'
   assert.ok((await panel.locator('.progress').innerText()).includes(label))
-  assert.ok((await panel.locator('ol li').first().innerText()).includes(label))
-  assert.equal(await panel.locator('.depot-gauge').count(), count === null ? 0 : 1)
+  // The repeated count in the stage list is hidden on small screens.
+  assert.ok((await panel.locator('ol li strong').first().textContent()).includes(label))
+  const gauge = panel.locator('.depot-gauge span')
+  if (count === null) assert.equal(await gauge.count(), 0)
+  else assert.equal(await gauge.evaluate(el => el.style.transform), 'scaleX(' + Math.min(count / goal, 1) + ')')
 }
 async function checkJournal(feed) {
   const page = await pageFor(390, 844, { javaScriptEnabled: false })
