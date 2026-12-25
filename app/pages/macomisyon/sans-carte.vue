@@ -12,20 +12,23 @@ const route = useRoute()
 const lieu = computed(() => route.query.lieu)
 const devTools = import.meta.dev || devToolsFlag(useRuntimeConfig().public.macomisyonDevTools)
 // Each source can fail independently. Only the index needs them all.
-const interior = lieu.value === 'studio' ? 'studio' : journalPlace(places, lieu.value)?.interior
+const interior = ['studio', 'disquaire'].includes(lieu.value) ? lieu.value : journalPlace(places, lieu.value)?.interior
 const { data } = await useAsyncData('journal-' + (interior || 'lieux'), async () => {
   const options = { timeout: 8000, retry: 0 }
-  const [depot, house, bank, studio] = await Promise.all([
+  const [depot, house, bank, shop, studio] = await Promise.all([
     interior && interior !== 'depot-q' ? null : $fetch('/api/macomisyon/depot-q', options).catch(() => null),
     interior && interior !== 'scolo' ? null : $fetch('/api/macomisyon/house', options)
       .then(feed => ({ feed, days: daysWithoutScolo(feed.lastEncounterAt) }))
       .catch(() => null),
     interior && interior !== 'bank' ? null : $fetch('/api/macomisyon/bank', options).catch(() => null),
+    interior && interior !== 'disquaire' ? null : $fetch('/api/macomisyon/record-shop', {
+      ...options, query: interior ? undefined : { door: 1 },
+    }).catch(() => null),
     // The index only learns whether the door is open. The project stays inside.
     interior && interior !== 'studio' ? null : $fetch('/api/macomisyon/studio', options)
       .then(feed => interior || !feed.open ? feed : { open: true }).catch(() => null),
   ])
-  return { depot, house, bank, studio }
+  return { depot, house, bank, studio, shop }
 })
 const demoDepot = ref(initialState())
 const depot = computed(() => data.value.depot?.active === false ? demoDepot.value
@@ -37,8 +40,11 @@ const world = computed(() => describePlaces({
   depotRepaired: depot.value?.repaired,
   houseReady: scoloState(data.value.house?.feed).ready,
   studioOpen: data.value.studio?.open === true,
+  recordShopOpen: data.value.shop?.open === true,
 }))
 const door = computed(() => journalPlace(world.value, lieu.value))
+const measure = provideMacomisyonTracking('journal', id =>
+  (id === 'memebank' && bank.value.simulated) || (id === 'quilivreou' && data.value.depot?.active === false))
 const { toSiteUrl } = useAssetUrls()
 const shareImage = toSiteUrl('/macomisyon/partage.jpg')
 const shareImageAlt = 'La carte 3D de Maco’misyon : Jarry, ses lieux à découvrir et un volcan géant.'
@@ -71,15 +77,19 @@ const groups = computed(() => [
 onMounted(() => {
   if (demoBank.value) demoBank.value = createBankStore().getState()
   if (data.value.depot?.active === false) demoDepot.value = createStore().getState()
+  if (door.value?.available) {
+    const fromList = document.referrer.startsWith(location.origin + journalPath)
+    measure.enter(door.value.id, fromList ? 'list' : 'direct', !document.hidden)
+  }
 })
 </script>
 
 <template>
   <main class="journal">
     <header class="mast">
-      <a :href="door ? journalPath + '#' + door.icon : '/'"><GameIcon name="back" :size="16" />{{ door ? 'Les lieux' : 'Retour au site' }}</a>
+      <a :href="door ? journalPath + '#' + door.icon : '/'" @click.exact="measure.leavePage('list')"><GameIcon name="back" :size="16" />{{ door ? 'Les lieux' : 'Retour au site' }}</a>
       <span>Maco’misyon<b>.</b></span>
-      <a href="/macomisyon"><GameIcon name="map" />Carte 3D</a>
+      <a href="/macomisyon" @click.exact="measure.leavePage('world')"><GameIcon name="map" />Carte 3D</a>
     </header>
 
     <article v-if="door" class="book inside">
@@ -94,6 +104,7 @@ onMounted(() => {
           :demo="data.depot?.active === false" :unavailable="!depot"
         />
         <MacomisyonJournalScolo v-else-if="door.interior === 'scolo'" :feed="data.house?.feed" :days="data.house?.days" />
+        <MacomisyonJournalRecordShop v-else-if="door.interior === 'disquaire' && data.shop.project" :shop="data.shop" />
         <MacomisyonJournalStudio v-else-if="door.interior === 'studio' && data.studio.project" :project="data.studio.project" :stages="studioStages(data.studio.stages, data.studio.counts)" :photos="data.studio.photos.slice(0, 6)" />
         <template v-else-if="door.interior === 'bank'">
           <div class="curiosity">
@@ -102,7 +113,7 @@ onMounted(() => {
           </div>
           <MacomisyonJournalBank v-if="door.available" :state="bank.state" :demo="bank.simulated" />
         </template>
-        <a class="return" :href="journalPath + '#' + door.icon"><GameIcon name="back" />Retour aux lieux</a>
+        <a class="return" :href="journalPath + '#' + door.icon" @click.exact="measure.leavePage('list')"><GameIcon name="back" />Retour aux lieux</a>
       </div>
     </article>
 
@@ -121,10 +132,10 @@ onMounted(() => {
                 <h3>{{ place.name }}</h3>
                 <p>{{ place.description }}</p>
                 <p v-if="place.interior === 'bank'">{{ bank.label }}</p>
-                <a v-if="place.interior && place.available" :href="journalUrl(place.interior, world)" class="depot-action">
+                <a v-if="place.interior && place.available" :href="journalUrl(place.interior, world)" class="depot-action" @click="measure.placeOpen(place.id, 'list')">
                   {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
-                <a v-else-if="place.externalUrl" class="external-link" :href="place.externalUrl" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
+                <a v-else-if="place.externalUrl" class="external-link" v-bind="measure.cardLink(place)" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
                   {{ place.externalLabel }}<GameIcon name="external" :size="16" />
                 </a>
                 <small v-else-if="!place.kind && !place.interior"><GameIcon name="lock" :size="14" />{{ placeStatus(place) }}</small>

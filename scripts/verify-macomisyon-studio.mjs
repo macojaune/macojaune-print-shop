@@ -5,6 +5,11 @@ import { devAction, expectNoSimulationInProduct } from './lib/macomisyon-dev.mjs
 
 const site = process.env.SITE_URL || 'http://127.0.0.1:3000'
 const at = path => new URL(path, site).href
+const projectLink = href => {
+  const url = new URL(href)
+  if (!url.searchParams.has('utm_source')) url.searchParams.set('utm_source', 'macomisyon')
+  return url.href
+}
 const scene = at('/macomisyon?lieu=studio')
 const journal = at('/macomisyon/sans-carte?lieu=studio')
 const { MACOMISYON_DEV_USER: username, MACOMISYON_DEV_PASSWORD: password } = process.env
@@ -47,7 +52,7 @@ try {
     await probe.screenshot({ path: output + '/ferme-390.png' })
     for (const [url, body] of seen) assert.doesNotMatch(body, /ShootAreas|shootareas\.marvinl/, url)
     await probe.goto(journal)
-    assert.equal(await probe.locator('.leaf li').count(), 9)
+    assert.equal(await probe.locator('.leaf li').count(), 10)
     assert.doesNotMatch(await probe.content(), /ShootAreas|shootareas\.marvinl/)
     assert.match(await probe.locator('#camera').innerText(), /encore fermée/)
     assert.equal(await probe.locator('#camera a').count(), 0)
@@ -106,7 +111,8 @@ try {
       const name = await title.innerText()
       const spot = known.get(name.toLowerCase())
       assert.ok(spot, name)
-      assert.equal(await house.locator('.studio-spot > a').getAttribute('href'), spot.url)
+      assert.equal(await house.locator('.studio-spot > a').getAttribute('href'), projectLink(spot.url))
+      if (spot.creditUrl) assert.equal(await house.locator('figcaption a').getAttribute('href'), spot.creditUrl)
       assert.match(await house.locator('figcaption').innerText(), new RegExp(spot.creditName))
       await page.waitForFunction(() => document.querySelector('.studio-spot img')?.naturalWidth > 0)
       await page.waitForTimeout(300)
@@ -119,7 +125,7 @@ try {
 
       await button('Le projet').click()
       assert.match(await house.locator('.depot-panel').innerText(), /shootareas/i)
-      assert.equal(await house.locator('.depot-panel .depot-action').getAttribute('href'), feed.project.url)
+      assert.equal(await house.locator('.depot-panel .depot-action').getAttribute('href'), projectLink(feed.project.url))
       await page.screenshot({ path: `${output}/projet-${width}.png` })
       await page.keyboard.press('Escape')
 
@@ -129,7 +135,7 @@ try {
       for (const stage of feed.stages) {
         await house.locator(`[data-stage="${stage.id}"]`).click()
         assert.equal((await title.innerText()).toLowerCase(), stage.title.toLowerCase())
-        assert.equal(await house.locator('.studio-stage > a').getAttribute('href'), stage.url)
+        assert.equal(await house.locator('.studio-stage > a').getAttribute('href'), projectLink(stage.url))
         if (!feed.counts) assert.match(await house.locator('.studio-stage').innerText(), /À faire[\s\S]*pas encore branché/i)
         await page.waitForTimeout(250)
         await page.screenshot({ path: `${output}/etape-${stage.id}-${width}.png` })
@@ -165,6 +171,8 @@ try {
       await book.locator('#camera a').click()
       await book.waitForURL(journal)
       assert.match(await book.locator('main').innerText(), /shootareas/i)
+      assert.equal(await book.locator('.journal-project > a.depot-action').getAttribute('href'), projectLink(feed.project.url))
+      assert.deepEqual(await book.locator('.studio-stage > a').evaluateAll(links => links.map(link => link.href)), feed.stages.map(stage => projectLink(stage.url)))
       assert.equal(await book.locator('summary').count(), feed.stages.length)
       await book.locator('summary').first().focus()
       await book.keyboard.press('Space')

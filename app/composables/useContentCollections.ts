@@ -394,13 +394,10 @@ export async function listContentEntries(query: QueryBuilderParams = {}) {
 
 export async function findContentDocumentByPath(path: string) {
   const collection = collectionFromPath(path)
-  const slug = normalizeContentSlug(path.split('/').slice(1).join('/'))
 
   switch (collection) {
-    case 'mentions': {
-      const entries = await getMentionEntries()
-      return entries.find((entry) => normalizeContentSlug(entry.slug) === slug) ?? null
-    }
+    case 'mentions':
+      return findMentionEntryBySlug(normalizeContentSlug(path).slice('mentions/'.length))
     case 'blog': {
       const entries = await getBlogEntries()
       return entries.find((entry) => normalizeContentSlug(entry.permalink) === normalizeContentSlug(path.split('/').slice(1).join('/'))) ?? null

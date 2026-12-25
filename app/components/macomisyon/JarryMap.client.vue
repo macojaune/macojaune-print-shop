@@ -50,6 +50,7 @@ const props = defineProps({
   active: { type: Boolean, default: true },
   repaired: { type: Boolean, default: false },
   scoloReady: Boolean,
+  recordShopOpen: Boolean,
   bankState: { type: Object, default: null },
   selected: { type: String, default: null },
 })
@@ -58,7 +59,8 @@ const surface = ref(null)
 const markers = shallowRef([])
 const streets = shallowRef([])
 const placesById = Object.fromEntries(places.map(place => [place.id, place]))
-const isAvailable = id => id === 'memebank' ? props.bankState?.completed?.includes('curiosity') : placesById[id]?.available
+const isAvailable = id => id === 'memebank' ? props.bankState?.completed?.includes('curiosity')
+  : id === 'disquaire' ? props.recordShopOpen : placesById[id]?.available
 let world = null
 let unmounted = false
 

@@ -111,12 +111,53 @@ test('the giant board faces the camera, fits its pad and clears the roundabout b
   } finally { landmarks.dispose(); works.dispose() }
 })
 
-test('street names never float over the volcano or the giant board', () => {
+test('the record shop covers its chosen building and the vinyl is round and clickable at ten phone zooms', () => {
+  const { disquaire } = LANDMARK_SITES
+  const landmarks = createJarryLandmarks({ disquaire })
+  try {
+    const shop = landmarks.group.getObjectByName('disquaire')
+    const { y, footprint } = landmarks.counts.locations.disquaire
+    const bounds = new THREE.Box3().setFromObject(shop)
+    assert.deepEqual(footprint, disquaire.clears)
+    for (const axis of ['x', 'z']) {
+      const half = (axis === 'x' ? footprint.width : footprint.depth) / 2
+      assert.ok(bounds.min[axis] >= disquaire[axis] - half - 1e-6)
+      assert.ok(bounds.max[axis] <= disquaire[axis] + half + 1e-6)
+    }
+    const building = geography.buildings.find(b => b.id === 'way/131124535/0')
+    assert.ok(REPLACED_BUILDING_IDS.has(building.id))
+    for (const [x, z] of building.outer) assert.ok(bounds.containsPoint(new THREE.Vector3(x, y + 1, z)))
+    assert.ok(landmarks.markers[0].position.y > bounds.max.y)
+    assert.equal(landmarks.counts.meshes, 2, 'One pickable mesh and its foundation')
+    assert.ok(landmarks.counts.triangles < 1600)
+
+    // Sample both sides of the physical rim from the fixed map camera.
+    const towards = new THREE.Vector3(90, 215, 280).normalize()
+    const right = new THREE.Vector3(towards.z, 0, -towards.x).normalize()
+    const up = towards.clone().cross(right)
+    const unitsPerPixel = (WORLD_BOUNDS.width * right.x - WORLD_BOUNDS.depth * right.z) * 1.14 / 1.2 ** 10 / 390
+    const centre = new THREE.Vector3(disquaire.x, y + 5.35, disquaire.z - .05)
+    const ray = new THREE.Raycaster()
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI / 12
+      const radial = right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle))
+      const pick = pixels => {
+        ray.set(centre.clone().addScaledVector(radial, pixels * unitsPerPixel).addScaledVector(towards, 50), towards.clone().negate())
+        return ray.intersectObjects(landmarks.pickables, false)[0]?.object.userData.projectId
+      }
+      assert.equal(pick(21), 'disquaire')
+      if (i <= 12) assert.equal(pick(25), undefined, 'No invisible box around the vinyl')
+    }
+  } finally { landmarks.dispose() }
+})
+
+test('street names never float over the volcano, the giant board or the vinyl', () => {
   const landmarks = createJarryLandmarks(LANDMARK_SITES)
   try {
     const hidden = streetsBehind(landmarks.occluders, new THREE.Vector3(90, 215, 280))
     assert.ok(hidden.size > 0)
     assert.ok(hidden.has('way/55257815/0'), 'Rue de l’Industrie runs under the volcano')
+    assert.ok(hidden.has('way/27289701/0'), 'Impasse Georges Mariane is behind the vinyl')
     const named = geography.roads.filter(road => road.name && hidden.has(road.id))
     assert.ok(named.length < geography.roads.filter(road => road.name).length * .15, 'Other streets keep their names')
   } finally { landmarks.dispose() }

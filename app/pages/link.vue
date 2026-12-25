@@ -9,7 +9,6 @@ import { getSeriesCoverImage } from '../utils/runs'
 import LinksHub from '../components/links/LinksHub.vue'
 
 definePageMeta({ layout: false })
-useHead({ script: [{ src: 'https://analytics.marvinl.com/script.js', 'data-website-id': '0b0e019d-fed5-4e0d-aa0b-01c8811b7a53', defer: true }] })
 
 useSeoMeta({
   title: 'Liens utiles - Macojaune.com',

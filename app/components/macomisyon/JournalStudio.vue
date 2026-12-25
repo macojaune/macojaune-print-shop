@@ -3,6 +3,7 @@ import GameIcon from './GameIcon.vue'
 import StudioSpot from './StudioSpot.vue'
 import StudioStage from './StudioStage.vue'
 
+const { projectLink, interact } = useMacomisyonTracking()
 defineProps({
   project: { type: Object, required: true },
   stages: { type: Array, required: true },
@@ -14,12 +15,12 @@ defineProps({
   <section class="journal-project">
     <h2>{{ project.title }}</h2>
     <p>{{ project.description }}</p>
-    <a class="depot-action" :href="project.url" target="_blank" rel="noopener noreferrer">
+    <a class="depot-action" v-bind="projectLink(project.url, 'project')" target="_blank" rel="noopener noreferrer">
       {{ project.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span>
     </a>
     <h3>Les étapes</h3>
     <p>Le studio se remplit à mesure que vous utilisez {{ project.title }}.</p>
-    <details v-for="stage in stages" :key="stage.id" :data-stage="stage.id" :data-state="stage.completed ? 'completed' : null">
+    <details v-for="stage in stages" :key="stage.id" :data-stage="stage.id" :data-state="stage.completed ? 'completed' : null" @toggle="$event.currentTarget.open && interact('step', stage.id)">
       <summary><span>{{ stage.title }}</span><small>{{ stage.completed ? 'Fait' : 'À faire' }}</small><GameIcon name="arrow" /></summary>
       <StudioStage :stage="stage" />
     </details>

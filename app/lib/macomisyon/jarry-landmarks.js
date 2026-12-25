@@ -4,9 +4,10 @@ import { createKokoloLandmark } from './landmarks/kokolo.js'
 import { createMaggmaLandmark } from './landmarks/maggma.js'
 import { createOmaslaLandmark } from './landmarks/omasla.js'
 import { createSlopLandmark } from './landmarks/slop-ou-pwop.js'
+import { createRecordShopLandmark } from './landmarks/disquaire.js'
 import { parkOnTerrain, rootInTerrain, seatOnTerrain } from './landmarks/placement.js'
 
-const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark, 'slop-ou-pwop': createSlopLandmark }
+const factories = { scolo: createScoloLandmark, kokolo: createKokoloLandmark, 'maggma-studio': createMaggmaLandmark, omasla: createOmaslaLandmark, 'slop-ou-pwop': createSlopLandmark, disquaire: createRecordShopLandmark }
 
 /** Additional authored places, separate from the four original project plinths. */
 export function createJarryLandmarks(sites) {
@@ -29,7 +30,7 @@ export function createJarryLandmarks(sites) {
     group.add(model.group)
     const target = new THREE.Vector3(site.x, base + (model.focusHeight || 0) * scale, site.z)
     targets[id] = target
-    markers.push({ id, position: new THREE.Vector3(site.x, base + model.markerHeight * scale, site.z), selectedOnly: isCar, labelOffset: model.labelOffset ?? (isCar ? 32 : 0) })
+    markers.push({ id, position: new THREE.Vector3(site.x, base + model.markerHeight * scale, site.z), selectedOnly: isCar, minPixelsPerUnit: model.minPixelsPerUnit, labelOffset: model.labelOffset ?? (isCar ? 32 : 0) })
     focusWidths[id] = model.focusWidth ?? (isCar ? 4 : 8)
     locations[id] = { x: site.x, y: base, z: site.z, angle: site.angle || 0, footprint }
     if (model.occluder) occluders.push(model.occluder)

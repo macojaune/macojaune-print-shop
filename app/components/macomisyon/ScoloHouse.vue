@@ -6,6 +6,7 @@ import ScoloBoard from './ScoloBoard.vue'
 import { daysWithoutScolo } from '../../lib/macomisyon/scolo/model.js'
 import { scoloGames, scoloProject } from '../../lib/macomisyon/scolo/interior.js'
 
+const { projectLink, interact } = useMacomisyonTracking()
 const props = defineProps({
   state: { type: Object, required: true },
   feed: { type: Object, default: null },
@@ -33,6 +34,8 @@ async function open(name, id) {
   if (!panel.value) trigger = document.activeElement
   selected.value = id
   panel.value = name
+  if (name === 'mission') interact('step', id)
+  else interact(name)
   await nextTick()
   heading.value?.focus({ preventScroll: true })
 }
@@ -112,7 +115,7 @@ function escape(event) {
         <template v-else>
           <h2 id="scolo-panel-title" ref="heading" tabindex="-1">{{ scoloProject.title }}</h2>
           <p>{{ scoloProject.description }}</p>
-          <a v-if="feed" class="depot-action" :href="feed.origin + '/#jeu'" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /><span class="sr-only"> (nouvel onglet)</span></a>
+          <a v-if="feed" class="depot-action" v-bind="projectLink(feed.origin + '/#jeu', 'project')" target="_blank" rel="noopener noreferrer">{{ scoloProject.action }}<GameIcon name="external" /><span class="sr-only"> (nouvel onglet)</span></a>
         </template>
       </div>
     </section>

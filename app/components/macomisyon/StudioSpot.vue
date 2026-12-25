@@ -1,6 +1,7 @@
 <script setup>
 import GameIcon from './GameIcon.vue'
 
+const { projectLink } = useMacomisyonTracking()
 defineProps({
   spot: { type: Object, required: true },
 })
@@ -13,7 +14,7 @@ defineProps({
       <span>{{ spot.city }}</span>
       <span>Photo : <a v-if="spot.creditUrl" :href="spot.creditUrl" target="_blank" rel="noopener noreferrer">{{ spot.creditName }}<span class="depot-sr-only"> (nouvel onglet)</span></a><template v-else>{{ spot.creditName }}</template></span>
     </figcaption>
-    <a class="depot-action" :href="spot.url" target="_blank" rel="noopener noreferrer">Voir la fiche du lieu<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span></a>
+    <a class="depot-action" v-bind="projectLink(spot.url, 'spot')" target="_blank" rel="noopener noreferrer">Voir la fiche du lieu<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span></a>
   </figure>
 </template>
 

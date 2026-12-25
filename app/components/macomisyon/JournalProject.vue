@@ -1,6 +1,7 @@
 <script setup>
 import GameIcon from './GameIcon.vue'
 
+const { projectLink, interact } = useMacomisyonTracking()
 defineProps({
   project: { type: Object, required: true },
   heading: { type: String, required: true },
@@ -40,7 +41,7 @@ const statuses = {
       <p v-if="!mission.status" class="static-entry">
         <strong>{{ mission.title }}</strong> {{ mission.subtitle }}
       </p>
-      <details v-else :data-state="mission.status">
+      <details v-else :data-state="mission.status" @toggle="$event.currentTarget.open && interact('step', mission.id)">
         <summary>
           <span class="entry">
             <span class="stamp" aria-hidden="true">
@@ -67,7 +68,7 @@ const statuses = {
         <slot name="mission" :mission="mission" />
       </details>
     </template>
-    <a v-if="project.url" :href="project.url" class="depot-action" target="_blank" rel="noopener noreferrer">
+    <a v-if="project.url" v-bind="projectLink(project.url, 'project')" class="depot-action" target="_blank" rel="noopener noreferrer">
       {{ project.action }}<GameIcon name="external" /><span class="depot-sr-only"> (nouvel onglet)</span>
     </a>
     <slot />
