@@ -27,9 +27,9 @@ defineExpose({
       <p>{{ panel ? shop.project.welcome : shop.project.description }}</p>
     </div>
     <div class="progress" role="status">
-      <p v-if="count === null"><strong>Objectif de {{ goal }} inscriptions</strong><br>Compteur indisponible pour le moment.</p>
+      <p v-if="count === null"><strong>Objectif de {{ goal }} abonnés</strong><br>Compteur indisponible pour le moment.</p>
       <p v-else>
-        <strong>{{ count }} / {{ goal }}</strong> inscriptions depuis l’ouverture
+        <strong>{{ count }} / {{ goal }}</strong> abonnés à la newsletter
         <span v-if="done"> · Objectif atteint !</span>
       </p>
       <div v-if="count !== null" class="depot-gauge" aria-hidden="true"><span :style="{ transform: 'scaleX(' + Math.min(1, count / goal) + ')' }" /></div>
@@ -49,8 +49,8 @@ defineExpose({
           <li v-for="(stage, i) of shop.stages" :key="stage.id">
             <h4>{{ stage.title }} <small>{{ i ? 'À venir' : done ? 'Objectif atteint' : 'En cours' }}</small></h4>
             <p>{{ stage.description }}</p>
-            <strong v-if="!i && count === null">Objectif de {{ goal }} inscriptions · Compteur indisponible</strong>
-            <strong v-else-if="!i">{{ count }} / {{ goal }} inscriptions</strong>
+            <strong v-if="!i && count === null">Objectif de {{ goal }} abonnés · Compteur indisponible</strong>
+            <strong v-else-if="!i">{{ count }} / {{ goal }} abonnés</strong>
           </li>
         </ol>
       </div>
