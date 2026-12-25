@@ -29,6 +29,14 @@ async function capture(page, name, fullPage = false) {
   await page.screenshot({ path: output + '/' + name + '.png', fullPage })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
 }
+async function checkSubscribers(panel, feed) {
+  const { count } = feed.newsletter
+  const goal = feed.stages[0].goal
+  const label = count === null ? 'Objectif de ' + goal + ' abonnés' : count + ' / ' + goal + ' abonnés'
+  assert.ok((await panel.locator('.progress').innerText()).includes(label))
+  assert.ok((await panel.locator('ol li').first().innerText()).includes(label))
+  assert.equal(await panel.locator('.depot-gauge').count(), count === null ? 0 : 1)
+}
 async function checkJournal(feed) {
   const page = await pageFor(390, 844, { javaScriptEnabled: false })
   await page.goto(journal)
@@ -41,6 +49,7 @@ async function checkJournal(feed) {
     assert.equal(await page.locator('#shop-newsletter').getAttribute('href'), feed.project.url)
     assert.equal(await page.locator('.journal-project ul a').count(), feed.releases.length)
     assert.equal(await page.locator('.journal-project ol li').count(), feed.stages.length)
+    await checkSubscribers(page.locator('.journal-project'), feed)
     assert.equal(await page.locator('.journal-project ol a, .journal-project ol button, canvas').count(), 0)
     await capture(page, 'carnet-sans-js', true)
     await page.locator('.return').click()
@@ -176,6 +185,7 @@ async function checkRoom(feed, width, height) {
   await waitForView('counter')
   await page.locator('#shop-stages:focus').waitFor()
   assert.equal(await shop.locator('ol li').count(), feed.stages.length)
+  await checkSubscribers(shop, feed)
   assert.equal(await shop.locator('ol li :is(a,button)').count(), 0)
   assert.equal(await page.locator('#shop-newsletter').getAttribute('href'), feed.project.url)
   await capture(page, 'comptoir-' + width)

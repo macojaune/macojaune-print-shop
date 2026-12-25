@@ -8,7 +8,8 @@ Touche le disquaire, sa caisse ou « Les étapes » pour voir comment participer
 
 - `NUXT_RECORD_SHOP_OPEN=true` ouvre la boutique. Par défaut, la fiche reste visible et la porte fermée. Le flux répond `{"open":false}` et les images répondent 404.
 - `NUXT_STAYCONNECT_ORIGIN` vaut `https://dev-stayconnect.marvinl.com` en DEV. La valeur par défaut est `https://stayconnect.marvinl.com`. Le serveur lit `GET /api/macomisyon/record-shop` à cette origine. La carte et la liste demandent uniquement `?door=1` à Macojaune.
-- Dans [record-shop-feed.mjs](../../server/utils/record-shop-feed.mjs), `project` et `stages` portent les textes et le premier `goal` fixe le seuil. Les nouvelles inscriptions depuis l’ouverture allument l’enseigne. Un compteur inconnu laisse la jauge masquée. Les comptes puis les commentaires, avis et playlists restent annoncés sans action.
+- Dans [record-shop-feed.mjs](../../server/utils/record-shop-feed.mjs), `project` et `stages` portent les textes et le premier `goal` fixe le seuil. La jauge et l’enseigne suivent le total des abonnés actifs, y compris ceux déjà inscrits à l’ouverture. Un compteur inconnu laisse la jauge masquée. Les comptes puis les commentaires, avis et playlists restent annoncés sans action.
+- Sur StayConnect, `MACOMISYON_NEWSLETTER_SINCE=1970-01-01T00:00:00.000Z` inclut tout l’historique de la liste. Macojaune reprend directement `newsletter.count`, sans ajouter de valeur de départ.
 
 ## Données et contrôle
 
