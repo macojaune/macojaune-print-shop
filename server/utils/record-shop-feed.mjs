@@ -16,7 +16,7 @@ const project = {
   action: 'Je m’inscris à la newsletter',
 }
 const stages = [
-  { id: 'newsletter', title: 'Newsletter', goal: 25, description: 'Chaque inscription depuis l’ouverture du disquaire allume un peu plus l’enseigne.' },
+  { id: 'newsletter', title: 'Newsletter', goal: 25, description: 'Chaque abonné allume un peu plus l’enseigne du disquaire.' },
   { id: 'account', title: 'Création de compte', description: 'Si on atteint l’objectif, tu pourras bientôt créer ton compte.' },
   { id: 'community', title: 'Le coin des passionnés', description: 'Ensuite, tu pourras laisser des commentaires, donner ton avis et créer tes playlists.' },
 ]
