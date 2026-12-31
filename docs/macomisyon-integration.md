@@ -27,7 +27,7 @@ Pour comparer une étape sans changer la branche de travail : `git show <repère
 
 1. Arrivée dans un monde isométrique sans nom, dont le littoral et les grands axes suivent les références aériennes de Jarry.
 2. Déplacement et zoom avec le toucher, la souris ou le clavier. La liste des lieux donne le même accès sans sélectionner un objet 3D.
-3. Sélection d’un pictogramme pour ouvrir la fiche. MAGGMA Studio et Slop ou Pwòp sont nommés dès la carte, chacun avec un lien explicite qui ouvre son site dans un nouvel onglet. Le hangar révèle QuiLivreOù ; la banque révèle Memebank après son palier de curiosité.
+3. Sélection d’un pictogramme pour ouvrir la fiche. MAGGMA Studio et Slop ou Pwòp sont nommés dès la carte, chacun avec un lien explicite qui ouvre son site dans un nouvel onglet. Le hangar révèle QuiLivreOù. La fiche de la banque propose « Visiter Memebank » dès la sélection. À 25 visiteurs uniques, « Entrer dans la banque » devient l’action principale et le lien vers le site reste disponible.
 4. Exploration des Komisyon, de leurs indices et des scénarios de démonstration.
 5. Retour à la carte sans perdre le cadrage précédent.
 
@@ -37,7 +37,7 @@ L'intérieur est adressable par `/macomisyon?lieu=depot-q`. Le bouton Retour au 
 
 `/macomisyon/sans-carte` affiche les neuf lieux en HTML. Les liens ordinaires ouvrent les fiches et les Komisyon se déplient au clavier ou au toucher, même sans JavaScript. Les liens directs acceptent les mêmes valeurs de `?lieu=` que la carte. Le lien extérieur de la maison utilise l’alias `maison` pour garder le nom du projet caché. Un échec initial de la carte ouvre automatiquement le carnet. Une interruption laisse 2,5 secondes au navigateur pour restaurer le contexte.
 
-Chaque chargement lit la progression nécessaire sur le serveur. Le dépôt utilise les compteurs simulés seulement en cas de campagne explicitement inactive. Une erreur de lecture laisse les compteurs inconnus. Tant que le rideau est fermé, la banque affiche uniquement son indice et le compteur de curiosité, y compris en accès direct. Seule la démonstration hors campagne avec le panneau Dev actif reprend la sauvegarde locale de la banque. Le dépôt en démonstration reprend sa propre sauvegarde après hydratation. Le carnet ne propose aucune commande du panneau Dev.
+Chaque chargement lit la progression nécessaire sur le serveur. Le dépôt utilise les compteurs simulés seulement en cas de campagne explicitement inactive. Une erreur de lecture laisse les compteurs inconnus. Tant que le rideau est fermé, la banque affiche son indice, le compteur de curiosité et le lien vers le site, y compris en accès direct. Seule la démonstration hors campagne avec le panneau Dev actif reprend la sauvegarde locale de la banque. Le dépôt en démonstration reprend sa propre sauvegarde après hydratation. Le carnet ne propose aucune commande du panneau Dev.
 
 Pour vérifier le bundle compilé, lancer `DEMO_URL=http://127.0.0.1:3000/macomisyon node scripts/verify-macomisyon-journal.mjs`. Le script compare le carnet aux API, teste le clavier sans JavaScript, les pannes de chaque scène et le retour à la carte. Les captures sont écrites dans `.impeccable/review/journal` ou le dossier indiqué par `JOURNAL_REVIEW_DIR`.
 

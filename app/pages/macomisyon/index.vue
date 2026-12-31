@@ -251,6 +251,7 @@ let savedMapView: MapView | undefined
 const worldPlaces = computed(() => describePlaces({
   houseReady: scoloState.value.ready,
   depotRepaired: depotRepaired.value,
+  bankGoal: bank.value.goal,
   bankUnlocked: bankUnlocked.value,
   studioOpen: !!studio.value,
   recordShopOpen: recordShopOpen.value === true,
@@ -677,7 +678,7 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
               </section>
             </section>
           </Transition>
-          <section v-if="currentPlace && !panel" :key="currentPlace.id" ref="placeWindow" class="project-dock place-detail" aria-labelledby="place-detail-title">
+          <section v-if="currentPlace && !panel" :key="currentPlace.id" ref="placeWindow" class="project-dock place-detail" :class="{ 'bank-closed': selected === 'memebank' && !bankUnlocked }" aria-labelledby="place-detail-title">
             <header class="place-detail-bar">
               <GameIcon :name="currentPlace.icon" :size="26" />
               <h2 id="place-detail-title" ref="placeTitle" tabindex="-1">{{ currentPlace.name }}</h2>
@@ -688,9 +689,11 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
               <div v-if="selected === 'memebank' && (!bankUnlocked || !isBankDemo(bankFeed))" class="bank-curiosity" role="status">
                 <span>{{ bankLoaded ? bank.label : 'Chargement des visites…' }}</span>
               </div>
-              <a v-if="currentPlace?.kind === 'external' && currentPlace.externalUrl && currentPlace.externalLabel" class="enter-depot" v-bind="measure.cardLink(currentPlace)" target="_blank" rel="noopener noreferrer" :aria-label="`${currentPlace.externalLabel} (nouvel onglet)`">{{ currentPlace.externalLabel }}<GameIcon name="external" /></a>
-              <button v-else-if="currentPlace?.available && currentPlace.interior" ref="enterButton" type="button" class="enter-depot" :disabled="entering" @click="enterPlace">{{ entering ? 'On y va…' : currentPlace.enterLabel }}<GameIcon name="arrow" /></button>
-              <button v-else-if="selected !== 'memebank' && !currentPlace.kind" type="button" class="closed-place" @click="selectPlace('quilivreou', 'card')"><GameIcon name="lock" :size="16" />Lieu fermé<span>Approcher le hangar</span></button>
+              <button v-if="currentPlace.available && currentPlace.interior" ref="enterButton" type="button" class="enter-depot" :disabled="entering" @click="enterPlace">{{ entering ? 'On y va…' : currentPlace.enterLabel }}<GameIcon name="arrow" /></button>
+              <button v-else-if="!currentPlace.externalUrl && !currentPlace.kind" type="button" class="closed-place" @click="selectPlace('quilivreou', 'card')"><GameIcon name="lock" :size="16" />Lieu fermé<span>Approcher le hangar</span></button>
+              <a v-if="currentPlace.externalUrl && currentPlace.externalLabel" class="enter-depot" :class="{ 'place-site': currentPlace.interior }" v-bind="measure.cardLink(currentPlace)" target="_blank" rel="noopener noreferrer" :aria-label="`${currentPlace.externalLabel} (nouvel onglet)`">
+                {{ currentPlace.externalLabel }}<GameIcon v-if="currentPlace.kind === 'external'" name="external" />
+              </a>
             </div>
           </section>
         </div>
@@ -825,6 +828,8 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
 .place-detail-content > p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--game-paper); }
 .place-detail-content > :is(.enter-depot, .bank-curiosity, .closed-place) { margin-top: 20px; }
 .place-detail .enter-depot { width: 100%; gap: 12px; justify-content: space-between; }
+.place-detail .place-site { justify-content: center; }
+.place-detail button.enter-depot + .place-site { margin-top: 4px; background: transparent; color: var(--game-yellow); text-decoration: underline; text-underline-offset: 4px; }
 .place-detail .closed-place { max-width: none; width: 100%; justify-content: flex-start; padding: 10px 0; }
 .has-place .map-title { display: none; }
 @keyframes place-reveal { from { opacity: .65; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
@@ -875,6 +880,9 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
   .game-header { height: 56px; }
   .game-footer { min-height: 25px; }
 }
+@media (max-width: 700px) and (max-height: 700px) and (orientation: portrait) {
+  .place-detail.bank-closed { top: auto; bottom: 65px; max-height: calc(100% - 220px); }
+}
 @media (orientation: landscape) and (max-width: 700px) and (max-height: 500px) {
   .map-loading { padding-bottom: 56px; }
 }
@@ -885,6 +893,9 @@ async function togglePanel(next: 'places' | 'help', event: MouseEvent) {
   .interior-name { display: none; }
   .console-topline { height: 36px; }
   .place-detail { left: calc(50% + 40px); right: auto; margin: 0; top: max(8px, calc(50% - 76px)); width: min(320px, calc(50% - 106px)); max-height: calc(50% + 68px); }
+  .bank-closed .place-detail-content { padding-block: 8px; }
+  .bank-closed .place-detail-content > p { line-height: 1.35; }
+  .bank-closed .place-detail-content > :is(.bank-curiosity, .place-site) { margin-top: 6px; }
   .map-tools { top: 8px; right: 10px; }
   .map-title { top: 10px; }
 }

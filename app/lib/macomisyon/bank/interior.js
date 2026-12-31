@@ -1,9 +1,9 @@
 import { BANK_GOALS, bankMissions } from './model.js'
+import { bankSite } from './site.js'
 
 export const bankProject = {
   title: 'Memebank',
-  url: 'https://memebank.marvinl.com/',
-  action: 'Visiter Memebank',
+  ...bankSite,
   heading: 'Memebank sous pression',
   lead: 'La banque des mèmes.',
   description: 'Une institution beaucoup trop sérieuse pour ce qu’elle protège. Dans le coffre : des VHS, uniquement des VHS.',

@@ -55,9 +55,11 @@ try {
       await page.getByRole('button', { name: 'Entrer dans la banque', exact: true }).waitFor()
     } else {
       await page.waitForURL(url)
-      assert.doesNotMatch(await page.locator('main').innerText(), /memebank/i)
-      assert.equal(await page.locator('.enter-depot').count(), 0)
+      assert.equal(await page.locator('.meme-bank').count(), 0)
+      assert.equal(await page.locator('button.enter-depot').count(), 0)
     }
+    const site = page.getByRole('link', { name: /Visiter Memebank/ })
+    assert.equal(await site.getAttribute('href'), 'https://memebank.marvinl.com/?utm_source=macomisyon')
     await page.locator('.bank-curiosity').waitFor()
     const counter = await page.locator('.bank-curiosity').innerText()
     assert.ok(counter.includes(`Curiosité · ${curiosity ?? '—'} / 25 visites`))
@@ -69,7 +71,7 @@ try {
     await page.goto(url + '/sans-carte?lieu=bank&demo=rideau')
     assert.equal(await page.locator('.curiosity p').innerText(), counter)
     assert.equal(await page.locator('.journal-project').count(), Number(unlocked))
-    assert.equal(/memebank/i.test(await page.locator('main').innerText()), unlocked)
+    assert.equal(await site.getAttribute('href'), 'https://memebank.marvinl.com/?utm_source=macomisyon')
     await context.close()
     console.log('PASS production build', options.viewport.width, status, counter, unlocked ? 'open' : 'locked')
   }

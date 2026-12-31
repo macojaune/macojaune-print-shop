@@ -39,6 +39,13 @@ try {
     await select(page, 'La banque')
     assert.equal(await page.evaluate(() => document.activeElement.id), 'place-detail-title')
     assert.equal(await page.locator('.map-panel').count(), 0)
+    const site = page.getByRole('link', { name: 'Visiter Memebank (nouvel onglet)', exact: true })
+    assert.ok(await site.evaluate(link => {
+      const rect = link.getBoundingClientRect()
+      const content = link.parentElement.getBoundingClientRect()
+      return rect.top >= content.top && rect.bottom <= content.bottom + 1
+    }), `${device}: the bank site is visible without scrolling`)
+    assert.ok(await hit(page, site))
     const panel = await page.locator('.place-detail').boundingBox()
     const stage = await page.locator('.game-stage').boundingBox()
     assert.deepEqual(await page.locator('.map-tools').boundingBox(), initialTools, 'Opening a place leaves the map controls in their original far-right position')

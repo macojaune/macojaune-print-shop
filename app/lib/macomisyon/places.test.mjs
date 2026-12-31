@@ -583,20 +583,33 @@ test('bank visits follow the campaign across visibility changes, outages and exp
     return { active: true, status: 'ready', curiosity: visits }
   }
   const h = await mountPage(t, undefined, undefined, undefined, { readBank })
+  const entrance = () => h.byClass('enter-depot').filter(node => node.tag === 'button')
   const refresh = async () => {
     h.document.dispatchEvent(new Event('visibilitychange'))
     await new Promise(resolve => setImmediate(resolve))
   }
   await h.select('La banque')
+  assert.match(h.text(h.dock()), /Va d’abord voir le site, puis reviens ici. À 25 visiteurs, le rideau se lève./)
   assert.match(h.text(h.dock()), /24 \/ 25 visites/)
-  assert.doesNotMatch(h.text(h.root), /memebank/i)
-  assert.equal(h.byClass('enter-depot').length, 0)
+  const site = h.walk(h.dock()).find(node => node.tag === 'a')
+  assert.equal(h.text(site), 'Visiter Memebank')
+  assert.equal(site.props.href, 'https://memebank.marvinl.com/?utm_source=macomisyon')
+  assert.equal(site.props.target, '_blank')
+  assert.equal(site.props.rel, 'noopener noreferrer')
+  assert.equal(site.props['aria-label'], 'Visiter Memebank (nouvel onglet)')
+  await h.click(site)
+  assert.equal(h.events.at(-1).name, 'mm_project')
+  assert.equal(h.events.at(-1).button, 'card')
+  assert.equal(h.events.at(-1).place, 'memebank')
+  assert.equal(h.navigations.length, 0)
+  assert.match(h.text(h.dock()), /24 \/ 25 visites/)
+  assert.equal(entrance().length, 0)
   await h.devAction('memebank', 'visit')
   assert.match(h.text(h.dock()), /25 \/ 25 visites simulées/)
-  assert.equal(h.byClass('enter-depot').length, 1)
+  assert.equal(entrance().length, 1)
   await h.devAction('memebank', 'live')
   assert.match(h.text(h.dock()), /24 \/ 25 visites/)
-  assert.equal(h.byClass('enter-depot').length, 0)
+  assert.equal(entrance().length, 0)
   visits = null
   await refresh()
   assert.match(h.text(h.dock()), /24 \/ 25 visites.*indisponible/)
@@ -607,7 +620,8 @@ test('bank visits follow the campaign across visibility changes, outages and exp
   visits = null
   await refresh()
   assert.match(h.text(h.dock()), /25 \/ 25 visites.*indisponible/)
-  await h.click(h.byClass('enter-depot')[0])
+  assert.equal(h.walk(h.dock()).find(node => node.tag === 'a').props.href, site.props.href)
+  await h.click(entrance()[0])
   assert.equal(h.route.query.lieu, 'bank')
   assert.equal(h.all(node => node.props['data-interior'] === 'bank').length, 1)
 })
@@ -623,9 +637,9 @@ test('a disabled campaign outside Dev never restores an open demo or responds to
   const h = await mountPage(t, undefined, undefined, undefined, { devTools: false })
   await h.select('La banque')
   await h.devAction('memebank', 'open')
-  assert.equal(h.byClass('enter-depot').length, 0)
+  assert.equal(h.byClass('enter-depot').filter(node => node.tag === 'button').length, 0)
   assert.match(h.text(h.dock()), /Campagne inactive/)
-  assert.doesNotMatch(h.text(h.root), /memebank/i)
+  assert.match(h.text(h.dock()), /Visiter Memebank/)
 })
 
 test('bank curiosity still unlocks the existing entrance and Escape leaves its interior alone', async t => {
@@ -633,7 +647,7 @@ test('bank curiosity still unlocks the existing entrance and Escape leaves its i
   await h.select('La banque')
   h.assertDetail('memebank')
   assert.match(h.text(h.dock()), new RegExp(`Curiosité · 0 / ${bankModule.BANK_GOALS.curiosity} visites`))
-  assert.equal(h.byClass('enter-depot').length, 0, 'The closed bank offers no simulation button')
+  assert.equal(h.byClass('enter-depot').filter(node => node.tag === 'button').length, 0, 'The closed bank offers no simulation button')
   assert.equal(devToolsModule.devSections()[0].id, 'memebank', 'The selected place comes first in the dev panel')
   const cameraCalls = [...h.cameraCalls]
   for (let count = 1; count <= bankModule.BANK_GOALS.curiosity; count++) {
