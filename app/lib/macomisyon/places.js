@@ -1,5 +1,6 @@
-// Outside, visitors recognise places by their shape and clues. Project names
-// belong to the interior reveal, except MAGGMA Studio and Slop ou Pwòp.
+import { bankSite } from './bank/site.js'
+
+// A place can link to a public site even while its interior is locked.
 /**
  * @typedef {Object} Place
  * @property {string} id
@@ -18,7 +19,11 @@
 
 /** @type {Place[]} */
 export const places = [
-  { id: 'memebank', interior: 'bank', enterLabel: 'Entrer dans la banque', icon: 'bank', name: 'La banque', description: 'Des colonnes, un rideau fermé. Derrière cette façade très sérieuse, on protège quelque chose… mais quoi ?', available: false },
+  {
+    id: 'memebank', interior: 'bank', enterLabel: 'Entrer dans la banque', icon: 'bank', name: 'La banque',
+    description: 'Va d’abord voir le site, puis reviens ici.',
+    externalUrl: bankSite.url, externalLabel: bankSite.action, available: false,
+  },
   { id: 'quilivreou', interior: 'depot-q', enterLabel: 'Entrer au dépôt', icon: 'parcel', name: 'Le hangar', description: 'Des colis attendent derrière la porte. Un gyrophare tourne encore. Tu peux entrer.', available: true },
   { id: 'shootareas', icon: 'camera', name: 'La maison sur l’eau', description: 'Une terrasse face à la mer. Derrière les vitres, on devine un studio. La porte est encore fermée.', available: false },
   { id: 'disquaire', icon: 'vinyl', name: 'Le disquaire', description: 'Un vinyle sur le toit. Il va falloir une sacrée platine. La boutique est fermée.', available: false },
@@ -39,7 +44,7 @@ export const places = [
 ]
 
 // Both views use the same clues, including the effects of completed missions.
-export function describePlaces({ houseReady, depotRepaired, bankUnlocked, studioOpen, recordShopOpen }) {
+export function describePlaces({ houseReady, depotRepaired, bankUnlocked, bankGoal, studioOpen, recordShopOpen }) {
   return places.map(place => {
     if (place.id === 'disquaire' && recordShopOpen) {
       return {
@@ -62,6 +67,9 @@ export function describePlaces({ houseReady, depotRepaired, bankUnlocked, studio
     }
     if (place.id === 'memebank' && bankUnlocked) {
       return { ...place, available: true, description: 'Le rideau est levé. On entend un drôle de remue-ménage derrière le guichet. Entre pour découvrir ce qui se cache ici.' }
+    }
+    if (place.id === 'memebank' && bankGoal) {
+      return { ...place, description: `${place.description} À ${bankGoal} visiteurs, le rideau se lève.` }
     }
     return place
   })

@@ -36,6 +36,7 @@ const depot = computed(() => data.value.depot?.active === false ? demoDepot.valu
 const demoBank = ref(devTools && isBankDemo(data.value.bank) ? createBankStore({ storage: null }).getState() : null)
 const bank = computed(() => bankProgress(data.value.bank, demoBank.value))
 const world = computed(() => describePlaces({
+  bankGoal: bank.value.goal,
   bankUnlocked: bank.value.state.completed.includes('curiosity'),
   depotRepaired: depot.value?.repaired,
   houseReady: scoloState(data.value.house?.feed).ready,
@@ -112,6 +113,7 @@ onMounted(() => {
             <p>{{ bank.label }}</p>
           </div>
           <MacomisyonJournalBank v-if="door.available" :state="bank.state" :demo="bank.simulated" />
+          <a v-else class="depot-action" v-bind="measure.cardLink(door)" target="_blank" rel="noopener noreferrer" :aria-label="`${door.externalLabel} (nouvel onglet)`">{{ door.externalLabel }}</a>
         </template>
         <a class="return" :href="journalPath + '#' + door.icon" @click.exact="measure.leavePage('list')"><GameIcon name="back" />Retour aux lieux</a>
       </div>
@@ -135,8 +137,8 @@ onMounted(() => {
                 <a v-if="place.interior && place.available" :href="journalUrl(place.interior, world)" class="depot-action" @click="measure.placeOpen(place.id, 'list')">
                   {{ place.enterLabel }}<GameIcon name="arrow" :size="18" />
                 </a>
-                <a v-else-if="place.externalUrl" class="external-link" v-bind="measure.cardLink(place)" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
-                  {{ place.externalLabel }}<GameIcon name="external" :size="16" />
+                <a v-if="place.externalUrl" :class="place.interior && !place.available ? 'depot-action' : 'external-link'" v-bind="measure.cardLink(place)" target="_blank" rel="noopener noreferrer" :aria-label="`${place.externalLabel} (nouvel onglet)`">
+                  {{ place.externalLabel }}<GameIcon v-if="place.kind === 'external'" name="external" :size="16" />
                 </a>
                 <small v-else-if="!place.kind && !place.interior"><GameIcon name="lock" :size="14" />{{ placeStatus(place) }}</small>
               </div>
@@ -193,6 +195,7 @@ li:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 li p { margin-top: 6px; font-size: 14px; }
 li small { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--depot-mint); }
 .external-link { color: var(--depot-yellow); }
+.leaf:first-child .external-link { display: flex; color: inherit; }
 .return, .external-link { text-decoration: underline; text-underline-offset: 4px; }
 .depot-action { margin-top: 14px; justify-content: space-between; border: 1px solid #1a302a; }
 .inside { max-width: 824px; }

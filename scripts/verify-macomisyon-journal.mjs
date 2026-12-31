@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 
 const map = process.env.DEMO_URL || 'http://127.0.0.1:3000/macomisyon'
 const url = map + '/sans-carte'
+const bankSite = 'https://memebank.marvinl.com/?utm_source=macomisyon'
 const depotLink = new URL(process.env.NUXT_PUBLIC_QUILIVREOU_ORIGIN || 'https://quilivreou.fr')
 if (!depotLink.searchParams.has('utm_source')) depotLink.searchParams.set('utm_source', 'macomisyon')
 const output = process.env.JOURNAL_REVIEW_DIR || '.impeccable/review/journal'
@@ -56,7 +57,7 @@ try {
     await page.keyboard.press('Enter')
     await page.waitForURL(url)
     assert.equal(await page.locator('.leaf li').count(), 10)
-    assert.doesNotMatch(await page.locator('main').innerHTML(), /memebank|quilivreou|scolo|shootareas|omasla|kokolo|zikak/i)
+    assert.doesNotMatch(await page.locator('main').innerHTML(), /quilivreou|scolo|shootareas|omasla|kokolo|zikak/i)
     assert.equal(await page.locator('#volcano a').getAttribute('href'), 'https://maggma.studio/?utm_source=macomisyon')
     assert.equal(await page.locator('#billboard h3').innerText(), 'Slop ou Pwòp')
     assert.match(await page.locator('#billboard p').innerText(), /l’IA.*Pwòp.*Slop/)
@@ -99,7 +100,8 @@ try {
     const bank = await readBank(page)
     const unlocked = bank.active && bank.curiosity >= 25
     checkCounter(await page.locator('#bank').innerText(), bank)
-    assert.equal(await page.locator('#bank a').count(), Number(unlocked))
+    assert.equal(await page.locator('#bank a[href$="lieu=bank"]').count(), Number(unlocked))
+    assert.equal(await page.locator('#bank a[target="_blank"]').getAttribute('href'), bankSite)
     for (const suffix of ['', '&demo=rideau']) {
       await page.goto(url + '?lieu=bank' + suffix)
       checkCounter(await page.locator('.curiosity').innerText(), bank)
@@ -108,8 +110,8 @@ try {
         assert.match(await page.locator('.journal-project').innerText(), /memebank/i)
         assert.equal(await page.locator('.journal-project a.depot-action').getAttribute('href'), 'https://memebank.marvinl.com/?utm_source=macomisyon')
       } else {
-        assert.doesNotMatch(await page.content(), /memebank/i)
-        assert.match(await page.locator('main').innerText(), /rideau fermé/)
+        assert.equal(await page.getByRole('link', { name: /Visiter Memebank/ }).getAttribute('href'), bankSite)
+        assert.match(await page.locator('main').innerText(), /Va d’abord voir le site, puis reviens ici/)
         assert.equal(await page.locator('.journal-project, summary').count(), 0)
       }
     }
@@ -153,15 +155,16 @@ try {
       if (!demo && !(bank.active && bank.curiosity >= 25)) {
         await inside.locator('.bank-curiosity').filter({ hasText: 'Curiosité' }).waitFor()
         checkCounter(await inside.locator('.bank-curiosity').innerText(), bank)
-        assert.equal(await inside.locator('.enter-depot').count(), 0)
+        assert.equal(await inside.locator('button.enter-depot').count(), 0)
         await inside.goto(url + '?lieu=bank&demo=rideau')
         checkCounter(await inside.locator('.curiosity').innerText(), bank)
-        assert.doesNotMatch(await inside.locator('main').innerText(), /memebank/i)
+        assert.equal(await inside.getByRole('link', { name: /Visiter Memebank/ }).getAttribute('href'), bankSite)
+        assert.equal(await inside.locator('.journal-project').count(), 0)
         console.log('PASS sauvegarde locale ouverte ignorée sur la carte et dans le carnet')
         continue
       }
     }
-    await inside.locator('.enter-depot').click()
+    await inside.locator('button.enter-depot').click()
     await inside.waitForURL(url + '?lieu=' + slug)
     await inside.locator('.journal-project').waitFor()
     if (slug === 'depot-q') assert.equal(await inside.locator('.journal-project a.depot-action').getAttribute('href'), depotLink.href)
@@ -178,7 +181,7 @@ try {
   for (const [name, selector] of [['Le hangar', '.depot-q'], ['La maison aux cartons', '.scolo-house']]) {
     await page.getByRole('button', { name: 'Les lieux', exact: true }).click()
     await page.locator('.place-row').filter({ hasText: name }).click()
-    await page.locator('.enter-depot').click()
+    await page.locator('button.enter-depot').click()
     await page.locator(selector + ' canvas').first().waitFor()
     await page.locator(selector + ' .depot-dock-actions button').first().click()
     await page.locator('.depot-inventory button').first().click()
@@ -202,7 +205,7 @@ try {
       if (!bank.active && await phone.locator('.maco-dev-toggle').count()) await devAction(phone, 'memebank:open')
       else if (!bank.active || bank.curiosity < 25) continue
     }
-    await phone.locator('.enter-depot').tap()
+    await phone.locator('button.enter-depot').tap()
     const room = phone.locator(selector)
     await room.locator('canvas').first().waitFor()
     if (selector === '.meme-bank') {

@@ -18,6 +18,7 @@ const port = 31000 + Math.floor(Math.random() * 20000)
 const origin = 'http://127.0.0.1:' + port
 const map = origin + '/macomisyon'
 const url = map + '/sans-carte?lieu=bank&demo=rideau'
+const bankSite = 'https://memebank.marvinl.com/?utm_source=macomisyon'
 const env = { MACOMISYON_ADMIN_TOKEN: token, MACOMISYON_ADMIN_URL: origin }
 const fixture = join(dir, 'simulated-umami.mjs')
 const configuration = join(dir, 'campaign.json')
@@ -70,11 +71,11 @@ try {
   assert.deepEqual(await progress(), { active: true, status: 'ready', curiosity: 24 })
   const html = await (await fetch(url)).text()
   assert.match(html, /24 \/ 25 visites/)
-  assert.doesNotMatch(html, /memebank|simulated-umami|MACOMISYON_ADMIN|843431ff-54a3-4b20-bcd6-00d495adc690/i)
+  assert.doesNotMatch(html, /journal-project|simulated-umami|MACOMISYON_ADMIN|843431ff-54a3-4b20-bcd6-00d495adc690/i)
   console.log('PASS Umami simulé · CLI, garde admin, lecture, 24 sessions pour 100 vues, carnet SSR fermé')
 
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  const page = await browser.newPage({ viewport: { width: 820, height: 640 }, reducedMotion: 'reduce' })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (/hydration|mismatch/i.test(message.text())) errors.push(message.text()) })
@@ -90,13 +91,22 @@ try {
     localStorage.setItem('macomisyon-bank-demo-v1', JSON.stringify({ version: 1, counts: { curiosity: 50 } }))
   })
   await page.goto(url, { waitUntil: 'networkidle' })
-  assert.doesNotMatch(await page.locator('main').innerText(), /memebank/i)
+  const site = page.getByRole('link', { name: 'Visiter Memebank (nouvel onglet)', exact: true })
+  assert.equal(await site.getAttribute('href'), bankSite)
+  assert.equal(await page.locator('.journal-project').count(), 0)
   await page.goto(map + '?lieu=bank')
   await page.locator('.bank-curiosity').filter({ hasText: '24 / 25' }).waitFor()
-  assert.equal(await page.locator('.enter-depot').count(), 0)
-  assert.equal(await page.locator('a[href*="memebank.marvinl.com"]').count(), 0)
+  assert.equal(await page.locator('button.enter-depot').count(), 0)
+  assert.equal(await site.getAttribute('href'), bankSite)
+  // Exercise the new tab without ever generating a real campaign visit.
+  await page.context().route('https://memebank.marvinl.com/**', route => route.fulfill({ contentType: 'text/html', body: 'Memebank' }))
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), site.click()])
+  await tab.waitForURL(bankSite)
+  await tab.close()
+  assert.equal(await page.locator('button.enter-depot').count(), 0)
+  assert.equal((await progress()).curiosity, 24)
   await devAction(page, 'memebank:visit')
-  await page.locator('.enter-depot').waitFor()
+  await page.locator('button.enter-depot').waitFor()
   assert.equal((await progress()).curiosity, 24)
   await devAction(page, 'memebank:live')
   await page.locator('.bank-curiosity').filter({ hasText: '24 / 25' }).waitFor()
@@ -104,7 +114,8 @@ try {
   await cli('sync')
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await page.locator('.bank-curiosity').filter({ hasText: '25 / 25' }).waitFor()
-  await page.locator('.enter-depot').click()
+  assert.equal(await site.getAttribute('href'), bankSite)
+  await page.locator('button.enter-depot').click()
   await page.locator('.meme-bank .world-label').first().waitFor()
   assert.match(await page.locator('main').innerText(), /memebank/i)
   await page.locator('.meme-bank .depot-project-button').click()
@@ -112,7 +123,8 @@ try {
   await writeFile(stats, 'outage')
   await assert.rejects(cli('sync'), error => JSON.parse(error.stderr).statusCode === 503)
   assert.deepEqual(await progress(), { active: true, status: 'unavailable', curiosity: 25 })
-  await page.goto(url)
+  // Releasing both WebGL scenes can be slow under software rendering.
+  await page.goto(url, { timeout: 90000 })
   await page.locator('.journal-project').waitFor()
   assert.match(await page.locator('main').innerText(), /25 \/ 25 visites · Actualisation indisponible/)
   assert.match(await page.locator('main').innerText(), /memebank/i)
